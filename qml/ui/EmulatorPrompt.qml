@@ -9,7 +9,7 @@ Sheet {
     property var game: null
     property string gameId: ""      // a library refresh replaces the object
     property string emulatorId: ""
-    property string what: ""        // "missing" or "firmware"
+    property string what: ""        // "missing", "firmware", "package" or "licence"
     property string message: ""
 
     signal launchRequested(var game, bool anyway)
@@ -40,10 +40,13 @@ Sheet {
 
     title: !emulator || !game ? ""
          : what === "firmware" ? emulator.name + " needs firmware"
+         : what === "package" ? game.title + " has to be installed first"
+         : what === "licence" ? game.title + " needs its licence"
          : emulator.installed ? emulator.name + " is installed"
          : emulator.name + " plays " + game.title
     body: !emulator ? ""
         : what === "firmware" ? message + " Retro cannot download them. Import your own copy under Emulators."
+        : what === "package" || what === "licence" ? message
         : emulator.installed ? "Ready to play."
         : emulator.busy ? emulator.detail
         : emulator.status === "failed" || emulator.status === "unsupported" ? emulator.detail
@@ -56,6 +59,13 @@ Sheet {
         const more = { "text": "Open Emulators", "run": () => root.emulatorsRequested(root.emulatorId) }
         if (what === "firmware")
             return [more, { "text": "Play anyway", "run": () => root.launchRequested(root.game, true) }, later]
+        if (what === "licence")
+            return [{ "text": "Open " + emulator.name, "run": () => api.emulators.open(root.emulatorId) },
+                    { "text": "Play anyway", "run": () => root.launchRequested(root.game, true) }, later]
+        if (what === "package")
+            return [{ "text": emulator.installsPackages ? "Install in " + emulator.name : "Open " + emulator.name,
+                      "run": () => api.emulators.installPackage(root.emulatorId, root.game.file) },
+                    { "text": "Play", "run": () => root.launchRequested(root.game, false) }, later]
         if (emulator.installed)
             return [{ "text": "Play", "run": () => root.launchRequested(root.game, false) }, later]
         if (emulator.busy) {

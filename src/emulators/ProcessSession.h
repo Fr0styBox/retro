@@ -23,10 +23,13 @@ public:
     void start() override;
     bool hidesRetro() const override { return true; }
     QString name() const override { return m_name; }
+    QString explain(int code) const override { return m_exits.value(code); }
+    void setExits(const QHash<int, QString>& exits) { m_exits = exits; }
 
 private:
     Command m_command;
     QString m_name;
+    QHash<int, QString> m_exits;
     QProcess m_process;
 };
 

@@ -159,7 +159,8 @@ void Launcher::launch(Game* game, bool ignoreFirmware)
         request.ignoreFirmware = ignoreFirmware;
         const Emulators::LaunchProblem problem = m_provider ? m_provider->check(request)
             : Emulators::LaunchProblem{ Kind::Unsupported, {}, QStringLiteral("No emulator for this game.") };
-        if (problem.kind == Kind::NotInstalled || problem.kind == Kind::MissingFirmware)
+        if (problem.kind == Kind::NotInstalled || problem.kind == Kind::MissingFirmware
+            || problem.kind == Kind::NeedsInstall || problem.kind == Kind::MissingLicence)
             emit needsAttention(problem, game);
         else if (problem)
             fail(problem.message);
@@ -213,8 +214,9 @@ void Launcher::begin(Emulators::GameSession* session, Game* game)
     connect(session, &GameSession::ended, this, [this, session](int code, bool crashed) {
         const QPointer<Game> game = m_game;
         if (crashed || code != 0) {
-            const QString message = crashed
-                ? QStringLiteral("%1 stopped unexpectedly.").arg(session->name())
+            const QString known = crashed ? QString() : session->explain(code);
+            const QString message = !known.isEmpty() ? known
+                : crashed ? QStringLiteral("%1 stopped unexpectedly.").arg(session->name())
                 : QStringLiteral("%1 exited with status %2.").arg(session->name()).arg(code);
             cleanUp();
             emit errorOccurred(message, game);

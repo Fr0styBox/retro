@@ -12,6 +12,10 @@ Command launchCommand(const Definition& emulator, const Installation& installati
 // How to hand a firmware file to an emulator that installs it itself.
 Command importCommand(const Definition& emulator, const Installation& installation,
                       const Firmware& firmware, const QString& file, const Host& host);
+// How to hand over a game that has to be installed first. Without
+// arguments for that, this opens the emulator.
+Command packageCommand(const Definition& emulator, const Installation& installation,
+                       const QString& file, const Host& host);
 
 // The title ID in a path such as ux0/app/PCSE00000/eboot.bin.
 QString titleId(const QString& file);

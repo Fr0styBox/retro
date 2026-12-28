@@ -41,6 +41,7 @@ private slots:
     void recentlyAddedSort();
     void emulatorManagerStates();
     void missingEmulatorPrompt();
+    void packagePrompt();
 
 private:
     QTemporaryDir m_home;
@@ -381,7 +382,7 @@ void UiTests::emulatorManagerStates()
     QTRY_VERIFY(shows("Not installed"));
     QVERIFY(shows("Installed"));
     QVERIFY(shows("Install 1 your library needs"));
-    QVERIFY(shows("2 of 18 installed  ·  1 needed by your library"));
+    QVERIFY(shows("2 of 20 installed  ·  1 needed by your library"));
 
     manager.refresh();
     QTRY_COMPARE(manager.emulator("ppsspp")->source(), QString("Arch package"));
@@ -481,9 +482,45 @@ void UiTests::missingEmulatorPrompt()
     QTest::keyClick(window, Qt::Key_Down);
     QTest::keyClick(window, Qt::Key_Return);
     QTRY_COMPARE(shell->property("page").toString(), QString("emulators"));
-    QTRY_VERIFY(visibleText(shell, "1 of 18 installed"));
+    QTRY_VERIFY(visibleText(shell, "1 of 20 installed"));
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(shell->property("page").toString().isEmpty());
+    QVERIFY2(errors.isEmpty(), qPrintable(errors.join('\n')));
+}
+
+void UiTests::packagePrompt()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    QVERIFY(Fixture::write(dir.filePath("Paper Comet.cia"), Fixture::cia(0x0004000000076500, 3, false)));
+    QVERIFY(Fixture::write(dir.filePath("library.json"), R"json({
+        "collections": [{"shortname": "n3ds", "name": "Nintendo 3DS", "count": 1}],
+        "games": [{"id": "one", "title": "Paper Comet", "collection": "n3ds", "file": "Paper Comet.cia"}]
+    })json"));
+    const QString log = m_home.filePath("installed");
+    QVERIFY(Fixture::write(m_home.filePath("bin/azahar"),
+                           "#!/bin/sh\necho \"$@\" > '" + QFile::encodeName(log) + "'\n", true));
+    Api api(dir.filePath("library.json"), dir.filePath("config"), {}, false);
+    registerRetroTypes();
+    QStringList errors;
+    QQmlApplicationEngine engine;
+    connect(&engine, &QQmlEngine::warnings, this, [&errors](const QList<QQmlError>& warnings) {
+        for (const QQmlError& warning : warnings)
+            errors.append(warning.toString());
+    });
+    engine.rootContext()->setContextProperty("api", &api);
+    engine.rootContext()->setContextProperty("screenshotPath", QString());
+    engine.load(QUrl::fromLocalFile(QStringLiteral(RETRO_TEST_QML_DIR "/Main.qml")));
+    QVERIFY(!engine.rootObjects().isEmpty());
+    auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+    QVERIFY(window && QTest::qWaitForWindowActive(window));
+    auto* shell = window->contentItem()->childItems().value(0);
+
+    api.library()->byId("one")->launch();
+    QTRY_VERIFY(visibleText(shell, "Paper Comet has to be installed first"));
+    QVERIFY(visibleText(shell, "Install in Azahar"));
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE(Fixture::read(log), "--install " + QFile::encodeName(dir.filePath("Paper Comet.cia")) + "\n");
     QVERIFY2(errors.isEmpty(), qPrintable(errors.join('\n')));
 }
 

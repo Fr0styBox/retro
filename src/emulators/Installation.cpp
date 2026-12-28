@@ -191,10 +191,11 @@ QString resolve(const Location& location, const Installation& installation, cons
 {
     if (location.base == Location::Base::BesideGame || location.paths.isEmpty())
         return {};
-    QString config = host.configHome, data = host.dataHome;
+    QString config = host.configHome, data = host.dataHome, home = host.home;
     bool configSet = host.configHomeSet;
     if (installation.source == Source::Flatpak) {
         const QString root = host.home + QStringLiteral("/.var/app/") + installation.package;
+        home = root;
         config = root + QStringLiteral("/config");
         data = root + QStringLiteral("/data");
         configSet = true; // Flatpak always exports it
@@ -203,6 +204,7 @@ QString resolve(const Location& location, const Installation& installation, cons
         || (location.base == Location::Base::ConfigIfSet && configSet);
     // Emulators that fall back do so to ~/.local/share itself.
     const QString base = useConfig ? config
+        : location.base == Location::Base::Home ? home
         : location.base == Location::Base::ConfigIfSet ? host.home + QStringLiteral("/.local/share") : data;
     for (const QString& path : location.paths) {
         const QString full = base + QLatin1Char('/') + path;

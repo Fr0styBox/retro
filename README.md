@@ -19,7 +19,7 @@ Browse games from all your ROM folders in one place. Retro installs the emulator
 ## Features
 
 - **Browse by console.** Search, filter and favourite games across systems.
-- **Emulators taken care of.** Install, update and start standalone emulators for 20 consoles without leaving Retro. [What has been tested](docs/EMULATORS.md#what-has-been-tested)
+- **Emulators taken care of.** Install, update and start standalone emulators for 22 consoles without leaving Retro. [What has been tested](docs/EMULATORS.md#what-has-been-tested)
 - **Readable titles and automatic covers.** Retro tidies dump-set file names and finds artwork already in your ROM folders.
 - **Track progress.** Find recent titles on Home and track play time and completion.
 - **Complete a series.** Compare your games with a local catalogue and keep a wishlist.

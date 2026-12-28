@@ -36,6 +36,7 @@ struct Location {
     enum class Base {
         Config,             // XDG_CONFIG_HOME
         Data,               // XDG_DATA_HOME
+        Home,               // the home folder
         ConfigIfSet,        // XDG_CONFIG_HOME when exported, else data
         BesideGame          // next to the ROM; nothing to resolve
     };
@@ -89,16 +90,25 @@ struct Definition {
     QStringList executables;
     QStringList icons;
 
-    // {file} is the ROM and {title} the title ID in its path. When an
-    // argument needs a title ID the ROM has not got, launchFile is used.
+    // {file} is the ROM, {folder} its folder, {name} its name without the
+    // extension and {title} the title ID in its path. When an argument
+    // needs a title ID the ROM has not got, launchFile is used.
     QStringList launch;
     QStringList launchFile;
     QStringList fullscreen; // inserted at {fullscreen}; empty if unsupported
+    QStringList windowed;   // the same with fullscreen off, if it needs saying
     QStringList open;       // arguments to open without a game
 
     QList<Location> saves, states, config, controllers;
     bool savesBesideGame = false;
     QList<Firmware> firmware;
+    // Games that come as an installer: where the emulator puts them, how
+    // to hand it one (empty when only its own menu can) and what to say.
+    Location titles;
+    QStringList installPackage;
+    QString packageHelp;
+    // Exit statuses worth explaining. %1 is the name of the game's file.
+    QHash<int, QString> exits;
     QString limitations;
     Evidence evidence = Evidence::Unverified;
 
@@ -112,6 +122,7 @@ struct Console {
     QStringList aliases;    // other ids libraries use for it
     QString emulator;
     QStringList formats;    // file extensions that start directly
+    QStringList packages;   // file extensions the emulator installs first
     QHash<QString, QString> blocked; // extension → why it cannot, and what to do
 };
 

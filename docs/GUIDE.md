@@ -41,7 +41,7 @@ For your own command, set `program` to an executable on `PATH` or an absolute pa
 
 A command of your own always comes first, so a console set up with RetroArch stays with it. To switch, remove `emulator` from that console. For a Pegasus export, open it without `--trust-legacy-launch`.
 
-RetroArch keeps its saves and save states in its own folders, and standalone emulators do not look there. Save states cannot be moved. Copy in-game saves to the [emulator’s save folder](EMULATORS.md#where-files-live) before you continue a game, and keep the originals.
+RetroArch keeps its saves and save states in its own folders, and standalone emulators do not look there. Save states cannot be moved. Copy in-game saves to the [emulator’s save folder](EMULATORS.md#where-files-live) before you continue a game, and keep the originals. Snes9x reads an `.srm` file with the name of the ROM. For SameBoy, rename the copy to `.sav`.
 
 ### Titles and versions
 

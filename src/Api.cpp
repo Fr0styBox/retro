@@ -68,9 +68,11 @@ Api::Api(const QString& libraryPath, const QString& configDir,
     connect(m_emulators, &Emulators::Manager::notice, this, &Api::notice);
     connect(m_launcher, &Launcher::needsAttention, this,
             [this](const Emulators::LaunchProblem& problem, Game* game) {
-        const bool missing = problem.kind == Emulators::LaunchProblem::Kind::NotInstalled;
-        emit launchNeeds(missing ? QStringLiteral("missing") : QStringLiteral("firmware"),
-                         problem.emulator, problem.message, game);
+        using Kind = Emulators::LaunchProblem::Kind;
+        const QString what = problem.kind == Kind::NotInstalled ? QStringLiteral("missing")
+            : problem.kind == Kind::NeedsInstall ? QStringLiteral("package")
+            : problem.kind == Kind::MissingLicence ? QStringLiteral("licence") : QStringLiteral("firmware");
+        emit launchNeeds(what, problem.emulator, problem.message, game);
     });
 
     connect(m_covers, &Covers::failed, this, [this](Game*, const QString& why) {

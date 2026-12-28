@@ -20,6 +20,7 @@ Method upstream(const QString& repository, const QString& asset,
 
 Location config(const QStringList& paths) { return { Base::Config, paths }; }
 Location data(const QStringList& paths) { return { Base::Data, paths }; }
+Location home(const QStringList& paths) { return { Base::Home, paths }; }
 
 QList<Definition> buildDefinitions()
 {
@@ -274,6 +275,10 @@ QList<Definition> buildDefinitions()
         system.import = Firmware::Import::Emulator;
         system.importArguments = { "--installfw", file };
         d.firmware = { system };
+        d.titles = config({ "rpcs3/dev_hdd0/game" });
+        d.installPackage = { "--installpkg", file };
+        d.packageHelp = "Install it in RPCS3 and close RPCS3 when it has finished. The game then starts from "
+                        "this same entry, so there is nothing to add to your library. Keep the PKG file.";
     }
     {
         auto& d = add("azahar", "Azahar", "https://azahar-emu.org/", "https://github.com/azahar-emu/azahar");
@@ -287,6 +292,11 @@ QList<Definition> buildDefinitions()
         d.states = { data({ "azahar-emu/states" }) };
         d.config = { config({ "azahar-emu" }) };
         d.controllers = { config({ "azahar-emu/qt-config.ini" }) };
+        d.titles = data({ "azahar-emu/sdmc/Nintendo 3DS/00000000000000000000000000000000/"
+                          "00000000000000000000000000000000/title" });
+        d.installPackage = { "--install", file };
+        d.packageHelp = "Install it in Azahar and close Azahar when it has finished. The game then starts from "
+                        "this same entry, so there is nothing to add to your library. Keep the CIA file.";
         d.limitations = "Plays decrypted games only.";
     }
     {
@@ -310,6 +320,10 @@ QList<Definition> buildDefinitions()
         system.import = Firmware::Import::Emulator;
         system.importArguments = { "--firmware", file };
         d.firmware = { system };
+        d.titles = data({ "Vita3K/Vita3K/ux0/app" });
+        d.packageHelp = "Open Vita3K, choose File, then Install .pkg, and select this file. Vita3K asks for the "
+                        "zRIF licence of your own copy. Close Vita3K when it has finished. The game then starts "
+                        "from this same entry, so there is nothing to add to your library. Keep the PKG file.";
         d.limitations = "Experimental. Games run from Vita3K's own storage once they are installed. Shows a "
                         "welcome window until you turn it off.";
     }
@@ -382,10 +396,47 @@ QList<Definition> buildDefinitions()
         d.limitations = "Has no save states.";
     }
 
+    {
+        // Finds a game by the name of its ZIP, which has to be the name
+        // MAME gives that set, and looks for it in the ROM's own folder.
+        auto& d = add("mame", "MAME", "https://www.mamedev.org/", "https://github.com/mamedev/mame");
+        d.methods = { system("mame"), flatpak("org.mamedev.MAME") };
+        d.executables = { "mame" };
+        d.icons = { "org.mamedev.MAME", "mame" };
+        d.launch = { full, "-skip_gameinfo", "-rompath", "{folder}", "{name}" };
+        d.fullscreen = { "-nowindow" };
+        d.windowed = { "-window" };
+        d.saves = { home({ ".mame/nvram" }) };
+        d.states = { home({ ".mame/sta" }) };
+        d.config = { home({ ".mame" }) };
+        d.controllers = { home({ ".mame/cfg" }) };
+        d.exits = {
+            { 2, "MAME found no complete set for %1. The file is missing parts, or was made for another MAME version." },
+            { 5, "MAME knows no game called %1. The file has to keep the short name MAME uses for that game." } };
+        d.limitations = "Each ZIP has to be a complete set for this version of MAME and keep its short name, "
+                        "such as dkong.zip.";
+    }
+    {
+        // The AUR packages are out of date and the project's own builds
+        // have no checksum.
+        auto& d = add("blastem", "BlastEm", "https://www.retrodev.com/blastem/",
+                      "https://www.retrodev.com/repos/blastem");
+        d.methods = { flatpak("com.retrodev.blastem") };
+        d.executables = { "blastem" };
+        d.icons = { "com.retrodev.blastem", "blastem" };
+        d.launch = { full, file };
+        d.fullscreen = { "-f" };
+        d.saves = { data({ "blastem" }) };
+        d.states = { data({ "blastem" }) };
+        d.config = { config({ "blastem" }) };
+        d.controllers = { config({ "blastem/blastem.cfg" }) };
+    }
+
     // Checked on 28 December 2026 on Arch Linux; docs/EMULATORS.md says
     // how. Add an emulator only after repeating it.
-    const QStringList plays{ "mesen", "sameboy", "snes9x", "mgba", "dolphin", "melonds", "ppsspp", "azahar" };
-    const QStringList starts{ "duckstation", "rmg", "pcsx2", "xemu", "xenia", "rpcs3", "vita3k", "cemu",
+    const QStringList plays{ "mesen", "sameboy", "snes9x", "mgba", "dolphin", "melonds", "ppsspp", "azahar",
+                             "rmg", "mame", "blastem" };
+    const QStringList starts{ "duckstation", "pcsx2", "xemu", "xenia", "rpcs3", "vita3k", "cemu",
                               "shadps4", "eden" };
     for (Definition& d : all)
         d.evidence = plays.contains(d.id) ? Definition::Evidence::Plays
@@ -395,43 +446,42 @@ QList<Definition> buildDefinitions()
 
 QList<Console> buildConsoles()
 {
-    const QString install = QStringLiteral("%1 files have to be installed first. Open %2 from Emulators "
-                                           "and install it there.");
     const QStringList discs{ "iso", "gcm", "gcz", "ciso", "rvz", "wia", "dol", "elf", "m3u" };
     return {
         { "nes", "Nintendo Entertainment System", { "famicom", "fc" }, "mesen",
-          { "nes", "unf", "unif", "zip", "7z" }, {} },
-        { "gb", "Game Boy", { "gameboy", "dmg" }, "sameboy", { "gb", "gbc" }, {} },
+          { "nes", "unf", "unif", "zip", "7z" }, {}, {} },
+        { "gb", "Game Boy", { "gameboy", "dmg" }, "sameboy", { "gb", "gbc" }, {}, {} },
         { "snes", "Super Nintendo", { "sfc", "superfamicom", "supernintendo" }, "snes9x",
-          { "sfc", "smc", "fig", "swc", "bs", "zip" }, {} },
+          { "sfc", "smc", "fig", "swc", "bs", "zip" }, {}, {} },
         { "ps1", "PlayStation", { "psx", "playstation" }, "duckstation",
-          { "cue", "bin", "img", "iso", "chd", "pbp", "ecm", "mds", "ccd", "m3u" }, {} },
-        { "n64", "Nintendo 64", { "nintendo64" }, "rmg", { "z64", "n64", "v64", "zip", "7z" }, {} },
-        { "gbc", "Game Boy Color", { "gameboycolor" }, "sameboy", { "gbc", "gb" }, {} },
+          { "cue", "bin", "img", "iso", "chd", "pbp", "ecm", "mds", "ccd", "m3u" }, {}, {} },
+        { "n64", "Nintendo 64", { "nintendo64" }, "rmg", { "z64", "n64", "v64", "zip", "7z" }, {}, {} },
+        { "gbc", "Game Boy Color", { "gameboycolor" }, "sameboy", { "gbc", "gb" }, {}, {} },
         { "ps2", "PlayStation 2", { "playstation2" }, "pcsx2",
-          { "iso", "chd", "cso", "zso", "bin", "img", "mdf", "gz" }, {} },
-        { "gba", "Game Boy Advance", { "gameboyadvance" }, "mgba", { "gba", "agb", "zip", "7z" }, {} },
-        { "gamecube", "GameCube", { "gc", "ngc", "gcn" }, "dolphin", discs + QStringList{ "tgc" }, {} },
-        { "xbox", "Xbox", {}, "xemu", { "iso", "xiso" }, {} },
+          { "iso", "chd", "cso", "zso", "bin", "img", "mdf", "gz" }, {}, {} },
+        { "gba", "Game Boy Advance", { "gameboyadvance" }, "mgba", { "gba", "agb", "zip", "7z" }, {}, {} },
+        { "gamecube", "GameCube", { "gc", "ngc", "gcn" }, "dolphin", discs + QStringList{ "tgc" }, {}, {} },
+        { "xbox", "Xbox", {}, "xemu", { "iso", "xiso" }, {}, {} },
         { "nds", "Nintendo DS", { "ds", "nintendods" }, "melonds",
-          { "nds", "srl", "dsi", "ids", "zip", "7z", "rar" }, {} },
+          { "nds", "srl", "dsi", "ids", "zip", "7z", "rar" }, {}, {} },
         { "psp", "PlayStation Portable", { "playstationportable" }, "ppsspp",
-          { "iso", "cso", "chd", "pbp", "elf", "prx" }, {} },
-        { "xbox360", "Xbox 360", { "x360" }, "xenia", { "iso", "xex", "zar" }, {} },
-        { "ps3", "PlayStation 3", { "playstation3" }, "rpcs3", { "bin", "self", "elf", "iso" },
-          { { "pkg", install.arg("PKG", "RPCS3") + " Then add its EBOOT.BIN to your library." } } },
-        { "wii", "Wii", { "nintendowii" }, "dolphin", discs + QStringList{ "wbfs", "wad", "nfs" }, {} },
+          { "iso", "cso", "chd", "pbp", "elf", "prx" }, {}, {} },
+        { "xbox360", "Xbox 360", { "x360" }, "xenia", { "iso", "xex", "zar" }, {}, {} },
+        { "ps3", "PlayStation 3", { "playstation3" }, "rpcs3", { "bin", "self", "elf", "iso" }, { "pkg" }, {} },
+        { "wii", "Wii", { "nintendowii" }, "dolphin", discs + QStringList{ "wbfs", "wad", "nfs" }, {}, {} },
         { "n3ds", "Nintendo 3DS", { "3ds", "nintendo3ds" }, "azahar",
           { "3ds", "cci", "cxi", "app", "3dsx", "zcci", "zcxi", "z3dsx", "elf", "axf" },
-          { { "cia", install.arg("CIA", "Azahar") }, { "zcia", install.arg("ZCIA", "Azahar") } } },
-        { "psvita", "PlayStation Vita", { "vita", "playstationvita" }, "vita3k", { "bin", "vpk", "zip" },
-          { { "pkg", install.arg("PKG", "Vita3K") + " It also asks for the zRIF licence of your copy." } } },
-        { "wiiu", "Wii U", { "nintendowiiu" }, "cemu", { "wua", "wud", "wux", "wuhb", "rpx", "iso" }, {} },
-        { "ps4", "PlayStation 4", { "playstation4" }, "shadps4", { "bin", "elf", "oelf" },
+          { "cia" }, { { "zcia", "Azahar has to install ZCIA files first. Open Azahar from Emulators and install it there." } } },
+        { "psvita", "PlayStation Vita", { "vita", "playstationvita" }, "vita3k", { "bin", "vpk", "zip" }, { "pkg" }, {} },
+        { "wiiu", "Wii U", { "nintendowiiu" }, "cemu", { "wua", "wud", "wux", "wuhb", "rpx", "iso" }, {}, {} },
+        { "ps4", "PlayStation 4", { "playstation4" }, "shadps4", { "bin", "elf", "oelf" }, {},
           { { "pkg", "shadPS4 cannot open PKG files. Add the eboot.bin of an extracted game instead." } } },
-        { "switch", "Nintendo Switch", { "ns", "nintendoswitch" }, "eden", { "nsp", "xci", "nca", "nro", "nso" },
+        { "switch", "Nintendo Switch", { "ns", "nintendoswitch" }, "eden", { "nsp", "xci", "nca", "nro", "nso" }, {},
           { { "nsz", "Eden cannot open compressed NSZ files. Convert it to NSP first." },
-            { "xcz", "Eden cannot open compressed XCZ files. Convert it to XCI first." } } }
+            { "xcz", "Eden cannot open compressed XCZ files. Convert it to XCI first." } } },
+        { "arcade", "Arcade", { "mame" }, "mame", { "zip", "7z" }, {}, {} },
+        { "megadrive", "Mega Drive", { "genesis", "md", "segamegadrive", "segagenesis" }, "blastem",
+          { "md", "gen", "smd", "bin", "zip" }, {}, {} }
     };
 }
 
@@ -515,9 +565,11 @@ QStringList validateRegistry()
         const QStringList forms = d.launchFile.isEmpty() ? QStringList{ d.launch.join(QLatin1Char('\n')) }
             : QStringList{ d.launch.join(QLatin1Char('\n')), d.launchFile.join(QLatin1Char('\n')) };
         for (const QString& form : forms) {
-            if (!form.contains(QLatin1String("{file}")) && !form.contains(QLatin1String("{title}")))
+            if (!form.contains(QLatin1String("{file}")) && !form.contains(QLatin1String("{title}"))
+                && !(form.contains(QLatin1String("{folder}")) && form.contains(QLatin1String("{name}"))))
                 problem(QStringLiteral("does not pass the game"));
-            if (form.contains(QLatin1String("{fullscreen}")) == d.fullscreen.isEmpty())
+            if (form.contains(QLatin1String("{fullscreen}")) == d.fullscreen.isEmpty()
+                || (d.fullscreen.isEmpty() && !d.windowed.isEmpty()))
                 problem(QStringLiteral("fullscreen arguments and their place disagree"));
         }
 
@@ -557,6 +609,13 @@ QStringList validateRegistry()
             if (names.contains(name) || name != name.toLower())
                 problems.append(c.id + QStringLiteral(": repeated or upper-case name ") + name);
             names.insert(name);
+        }
+        const Definition* player = definition(c.emulator);
+        for (const QString& package : c.packages) {
+            if (c.formats.contains(package) || c.blocked.contains(package))
+                problems.append(c.id + QStringLiteral(": installs what it also plays or refuses: ") + package);
+            if (player && (player->titles.paths.isEmpty() || player->packageHelp.isEmpty()))
+                problems.append(c.id + QStringLiteral(": does not say how to install ") + package);
         }
         for (auto it = c.blocked.constBegin(); it != c.blocked.constEnd(); ++it)
             if (c.formats.contains(it.key()))

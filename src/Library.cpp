@@ -192,11 +192,11 @@ QStringList customCommand(QJsonObject& game, bool native, bool allowLegacyLaunch
 
     const QString raw = game.value("launch").toString();
     if (raw.trimmed().isEmpty()) {
-        game.insert("blocked", QStringLiteral("No launch command in the imported library."));
+        game.insert("blocked", QStringLiteral("Retro has no emulator for this console, and the library gives no launch command."));
         return {};
     }
     if (!allowLegacyLaunch) {
-        game.insert("blocked", QStringLiteral("Launch commands are disabled for imported libraries. Open a trusted export with --trust-legacy-launch."));
+        game.insert("blocked", QStringLiteral("Retro has no emulator for this console. The library names one, but Retro does not run commands from an imported library unless you allow it."));
         return {};
     }
 

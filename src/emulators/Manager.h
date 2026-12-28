@@ -1,6 +1,7 @@
 #pragma once
 #include "Installation.h"
 #include "Jobs.h"
+#include "ProcessSession.h"
 #include "ReleaseFeed.h"
 
 #include <QDateTime>
@@ -45,6 +46,7 @@ class Emulator : public QObject {
     Q_PROPERTY(QVariantList firmware READ firmware NOTIFY changed)
     Q_PROPERTY(QString firmwareStatus READ firmwareStatus NOTIFY changed)
     Q_PROPERTY(bool firmwareMissing READ firmwareMissing NOTIFY changed)
+    Q_PROPERTY(bool installsPackages READ installsPackages CONSTANT)
     Q_PROPERTY(QVariantList folders READ folders NOTIFY changed)
 
 public:
@@ -67,6 +69,8 @@ public:
     QString statusText() const;
     QString detail() const;
     bool installed() const { return bool(m_installation); }
+    // Takes a game installer as an argument, rather than in its own menu.
+    bool installsPackages() const { return !m_definition.installPackage.isEmpty(); }
     bool busy() const { return m_state != State::Idle; }
     bool required() const { return m_required; }
     bool updateAvailable() const;
@@ -165,6 +169,8 @@ public:
     Q_INVOKABLE void openWebsite(const QString& id) const;
     Q_INVOKABLE void openFolder(const QString& id, int index);
     Q_INVOKABLE bool importFirmware(const QString& id, int index, const QUrl& file);
+    // Hand the emulator a game it has to install before playing it.
+    Q_INVOKABLE bool installPackage(const QString& id, const QString& file);
 
 signals:
     void changed();
@@ -180,6 +186,7 @@ private:
         QList<Emulator*> emulators;
     };
 
+    GameSession* continueIn(Emulator* emulator, const Command& command, const QString& file);
     void enqueue(Emulator* emulator, Emulator::Action action, Source source);
     void startNext();
     void settle(const Change& change, Job::Outcome outcome, const QString& message);

@@ -1,5 +1,6 @@
 #include "EmulatorFixture.h"
 #include "Launcher.h"
+#include "emulators/Package.h"
 #include "emulators/Payload.h"
 #include "emulators/StandaloneProvider.h"
 #include "emulators/Version.h"
@@ -8,6 +9,7 @@
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTest>
+#include <QtEndian>
 
 using namespace Emulators;
 using Fixture::Machine;
@@ -29,6 +31,9 @@ private slots:
     void launchArguments();
     void launchDetails();
     void launchProblems();
+    void readsPackages();
+    void packagesAreInstalledThenPlayed();
+    void explainsExitStatuses();
     void firmware();
     void releaseMetadata();
     void officialInstallUpdateAndRemove();
@@ -78,8 +83,8 @@ void EmulatorTests::registryIsSound()
 {
     const QStringList problems = validateRegistry();
     QVERIFY2(problems.isEmpty(), qPrintable(problems.join('\n')));
-    QCOMPARE(definitions().size(), 18);
-    QCOMPARE(consoles().size(), 20);
+    QCOMPARE(definitions().size(), 20);
+    QCOMPARE(consoles().size(), 22);
     QVERIFY(!definition("retroarch"));
 }
 
@@ -90,12 +95,14 @@ void EmulatorTests::consolesShareEmulators()
         { "ps1", "duckstation" }, { "n64", "rmg" }, { "ps2", "pcsx2" }, { "gba", "mgba" },
         { "gamecube", "dolphin" }, { "wii", "dolphin" }, { "xbox", "xemu" }, { "nds", "melonds" },
         { "psp", "ppsspp" }, { "xbox360", "xenia" }, { "ps3", "rpcs3" }, { "n3ds", "azahar" },
-        { "psvita", "vita3k" }, { "wiiu", "cemu" }, { "ps4", "shadps4" }, { "switch", "eden" } };
+        { "psvita", "vita3k" }, { "wiiu", "cemu" }, { "ps4", "shadps4" }, { "switch", "eden" },
+        { "arcade", "mame" }, { "megadrive", "blastem" } };
     QCOMPARE(consoles().size(), expected.size());
     for (const Console& c : consoles())
         QCOMPARE(c.emulator, expected.value(c.id));
     QCOMPARE(console("PSX"), console("ps1"));
-    QVERIFY(!console("arcade"));
+    QCOMPARE(console("genesis"), console("megadrive"));
+    QVERIFY(!console("saturn"));
 
     // Two consoles that share an emulator ask for it once.
     Machine machine;
@@ -285,6 +292,9 @@ void EmulatorTests::launchArguments_data()
     add("cemu", { "--game", f }, { "--fullscreen", "--game", f });
     add("shadps4", { "--game", f }, { "--fullscreen", "true", "--game", f });
     add("eden", { "-g", f }, { "-f", "-g", f });
+    add("mame", { "-window", "-skip_gameinfo", "-rompath", "/roms", "A Game; $(x)" },
+        { "-nowindow", "-skip_gameinfo", "-rompath", "/roms", "A Game; $(x)" });
+    add("blastem", { f }, { "-f", f });
 }
 
 void EmulatorTests::launchArguments()
@@ -337,12 +347,18 @@ void EmulatorTests::launchProblems()
         request.file = file;
         return provider.check(request).kind;
     };
-    QCOMPARE(kind("arcade", "/a.zip"), Kind::Unsupported);
+    QCOMPARE(kind("saturn", "/a.zip"), Kind::Unsupported);
     QCOMPARE(kind("gba", "/a.txt"), Kind::WrongFile);
-    QCOMPARE(kind("n3ds", "/a.cia"), Kind::WrongFile);
+    QCOMPARE(kind("n3ds", "/a.zcia"), Kind::WrongFile);
+    QCOMPARE(kind("n3ds", "/a.cia"), Kind::NotInstalled);
     QCOMPARE(kind("gba", "/A.GBA"), Kind::NotInstalled);
     QVERIFY(machine.program("mgba-qt"));
     QCOMPARE(kind("gba", "/a.gba"), Kind::None);
+
+    // An error page saved as a ROM is not handed to the emulator.
+    const QString page = machine.path("page.gba");
+    QVERIFY(Fixture::write(page, "\n<!DOCTYPE HTML>\n<html>"));
+    QCOMPARE(kind("gba", page), Kind::WrongFile);
 
     // A library may use its own console id with a named emulator.
     LaunchRequest request;
@@ -360,6 +376,139 @@ void EmulatorTests::launchProblems()
     QVERIFY(problem.message.contains("prod.keys"));
     request.ignoreFirmware = true;
     QVERIFY(!provider.check(request));
+}
+
+void EmulatorTests::readsPackages()
+{
+    const Machine machine;
+    const QString pkg = machine.path("Game.PKG"), cia = machine.path("game.cia");
+    QVERIFY(!readPackage(pkg));
+
+    QVERIFY(Fixture::write(pkg, Fixture::pkg(1, "EP0102-NPEB00037_00-ABCDEFGH00000000", 2)));
+    Package package = readPackage(pkg);
+    QCOMPARE(package.format, Package::Format::Ps3);
+    QCOMPARE(package.title, QString("NPEB00037"));
+    QVERIFY(package.licensed);
+    QVERIFY(Fixture::write(pkg, Fixture::pkg(1, "EP0102-NPEB00037_00-ABCDEFGH00000000", 3)));
+    QVERIFY(!readPackage(pkg).licensed);
+    QVERIFY(Fixture::write(pkg, Fixture::pkg(2, "HP9000-PCSD00001_00-0000000000000000", 2)));
+    QCOMPARE(readPackage(pkg).format, Package::Format::Vita);
+
+    QVERIFY(Fixture::write(cia, Fixture::cia(0x0004000000076500, 3, false)));
+    package = readPackage(cia);
+    QCOMPARE(package.format, Package::Format::Ctr);
+    QCOMPARE(package.title, QString("0004000000076500"));
+    QCOMPARE(package.program, 3u);
+    QVERIFY(!package.encrypted);
+    QVERIFY(Fixture::write(cia, Fixture::cia(0x0004000000076500, 3, true)));
+    QVERIFY(readPackage(cia).encrypted);
+
+    // The title becomes part of a path, and anything may be cut short.
+    QVERIFY(Fixture::write(pkg, Fixture::pkg(1, "EP0102-../../../_00-ABCDEFGH00000000", 2)));
+    QVERIFY(!readPackage(pkg));
+    const QByteArray whole = Fixture::cia(0x0004000000076500, 3, false);
+    for (const int size : { 0, 4, 0x20, 0x2040, 0x2100, int(whole.size()) - 1 }) {
+        QVERIFY(Fixture::write(cia, whole.left(size)));
+        QVERIFY(!readPackage(cia));
+    }
+    QVERIFY(Fixture::write(cia, "text"));
+    QVERIFY(!readPackage(cia));
+}
+
+void EmulatorTests::packagesAreInstalledThenPlayed()
+{
+    using Kind = LaunchProblem::Kind;
+    Machine machine;
+    const QByteArray log = QFile::encodeName(machine.path("log"));
+    for (const char* name : { "rpcs3", "azahar", "vita3k" })
+        QVERIFY(machine.program(name, "echo \"$@\" >> '" + log + "'\n"));
+    const QString config = machine.path("home/.config/"), data = machine.path("home/.local/share/");
+    QVERIFY(Fixture::write(config + "rpcs3/dev_flash/vsh/etc/version.txt", "x"));
+    QVERIFY(Fixture::write(data + "Vita3K/Vita3K/os0/x", "x"));
+    const StandaloneProvider provider(machine.host);
+    const auto played = [&](const LaunchRequest& request) {
+        QFile::remove(QString::fromLocal8Bit(log));
+        QScopedPointer<GameSession> session(provider.createSession(request, nullptr));
+        QSignalSpy ended(session.data(), &GameSession::ended);
+        session->start();
+        return ended.wait() ? QString::fromUtf8(machine.log()).trimmed() : QString();
+    };
+
+    LaunchRequest request;
+    request.fullscreen = false;
+    request.console = "ps3";
+    request.file = machine.path("ps3.pkg");
+    QVERIFY(Fixture::write(request.file, "text"));
+    QCOMPARE(provider.check(request).kind, Kind::WrongFile);
+    QVERIFY(Fixture::write(request.file, Fixture::pkg(1, "EP0102-NPEB00037_00-ABCDEFGH00000000", 2)));
+    LaunchProblem problem = provider.check(request);
+    QCOMPARE(problem.kind, Kind::NeedsInstall);
+    QVERIFY(problem.message.contains("EP0102-NPEB00037_00-ABCDEFGH00000000.rap"));
+    const QString eboot = config + "rpcs3/dev_hdd0/game/NPEB00037/USRDIR/EBOOT.BIN";
+    QVERIFY(Fixture::write(eboot, "x"));
+    QCOMPARE(provider.check(request).kind, Kind::MissingLicence);
+    QVERIFY(Fixture::write(config + "rpcs3/dev_hdd0/home/00000001/exdata/EP0102-NPEB00037_00-ABCDEFGH00000000.rap", "x"));
+    QCOMPARE(provider.check(request).kind, Kind::None);
+    QCOMPARE(played(request), "--no-gui " + eboot);
+
+    request.console = "n3ds";
+    request.file = machine.path("a.cia");
+    QVERIFY(Fixture::write(request.file, Fixture::cia(0x0004000000076500, 3, true)));
+    problem = provider.check(request);
+    QCOMPARE(problem.kind, Kind::NeedsInstall);
+    QVERIFY(problem.message.contains("encrypted"));
+    const QString zeros(32, '0');
+    const QString app = data + "azahar-emu/sdmc/Nintendo 3DS/" + zeros + "/" + zeros
+        + "/title/00040000/00076500/content/00000003.app";
+    QVERIFY(Fixture::write(app, "x"));
+    QCOMPARE(provider.check(request).kind, Kind::None);
+    QCOMPARE(played(request), app);
+
+    request.console = "psvita";
+    request.file = machine.path("vita.pkg");
+    QVERIFY(Fixture::write(request.file, Fixture::pkg(2, "HP9000-PCSD00001_00-0000000000000000", 2)));
+    problem = provider.check(request);
+    QCOMPARE(problem.kind, Kind::NeedsInstall);
+    QVERIFY(problem.message.contains("zRIF"));
+    QVERIFY(Fixture::write(data + "Vita3K/Vita3K/ux0/app/PCSD00001/eboot.bin", "x"));
+    QCOMPARE(provider.check(request).kind, Kind::None);
+    QCOMPARE(played(request), QString("-r PCSD00001"));
+
+    // Retro hands over the file where the emulator takes one, and opens
+    // it where only its menu does.
+    Network network;
+    Manager manager(machine.host, settings(machine), nullptr, &network);
+    QFile::remove(QString::fromLocal8Bit(log));
+    QSignalSpy notices(&manager, &Manager::notice);
+    QVERIFY(manager.installPackage("rpcs3", machine.path("ps3.pkg")));
+    QTRY_COMPARE(notices.count(), 2);
+    QVERIFY(notices.last().first().toString().startsWith("Installed in RPCS3"));
+    QTRY_COMPARE(machine.log(), "--installpkg " + QFile::encodeName(machine.path("ps3.pkg")) + "\n");
+    QFile::remove(QString::fromLocal8Bit(log));
+    QVERIFY(manager.installPackage("vita3k", machine.path("vita.pkg")));
+    QTRY_COMPARE(machine.log(), QByteArray("\n"));
+    QVERIFY(QFile::remove(app));
+    notices.clear();
+    QVERIFY(manager.installPackage("azahar", machine.path("a.cia")));
+    QTRY_VERIFY(notices.count() && notices.last().first().toString().contains("did not install a.cia"));
+    QVERIFY(!manager.installPackage("rpcs3", machine.path("gone.pkg")));
+    QVERIFY(!manager.installPackage("mgba", machine.path("ps3.pkg")));
+}
+
+void EmulatorTests::explainsExitStatuses()
+{
+    Machine machine;
+    QVERIFY(machine.program("mame", "exit 2\n"));
+    LaunchRequest request;
+    request.console = "arcade";
+    request.file = machine.path("somegame.zip");
+    const StandaloneProvider provider(machine.host);
+    QScopedPointer<GameSession> session(provider.createSession(request, nullptr));
+    QSignalSpy ended(session.data(), &GameSession::ended);
+    session->start();
+    QVERIFY(ended.wait());
+    QVERIFY(session->explain(ended.first().first().toInt()).contains("no complete set for somegame"));
+    QVERIFY(session->explain(1).isEmpty());
 }
 
 void EmulatorTests::firmware()

@@ -12,6 +12,7 @@
 #include <QNetworkReply>
 #include <QTemporaryDir>
 #include <QTimer>
+#include <QtEndian>
 
 // A pretend computer: an empty home, package managers that are shell
 // scripts, and a network that only knows what a test puts on it. Nothing
@@ -31,6 +32,39 @@ inline QByteArray read(const QString& path)
 {
     QFile file(path);
     return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
+// The parts of a PlayStation package Retro reads.
+inline QByteArray pkg(int type, const QByteArray& contentId, int licence)
+{
+    QByteArray data(0x100, '\0');
+    data.replace(0, 4, "\x7FPKG");
+    data[7] = char(type);
+    data[11] = char(0x80);  // where the list starts
+    data[15] = 2;           // how many values it has
+    data.replace(0x30, contentId.size(), contentId);
+    data[0x83] = 2;         // a value to skip, 4 bytes long
+    data[0x87] = 4;
+    data[0x8F] = 1;         // the licence, 4 bytes long
+    data[0x93] = 4;
+    data[0x97] = char(licence);
+    return data;
+}
+
+// A CIA file up to the end of its first content record.
+inline QByteArray cia(quint64 title, quint32 program, bool encrypted)
+{
+    QByteArray data(0x2040, '\0');
+    qToLittleEndian<quint32>(0x2020, data.data());
+    qToLittleEndian<quint32>(0x10, data.data() + 8);   // certificates, padded to 0x40
+    qToLittleEndian<quint32>(0x40, data.data() + 12);  // ticket
+    data.append(QByteArray(0x80, '\0'));
+    QByteArray metadata(0xB34, '\0');
+    qToBigEndian<quint32>(0x10004, metadata.data());
+    qToBigEndian<quint64>(title, metadata.data() + 0x18C);
+    qToBigEndian<quint32>(program, metadata.data() + 0xB04);
+    qToBigEndian<quint16>(encrypted ? 1 : 0, metadata.data() + 0xB0A);
+    return data + metadata;
 }
 
 class Reply : public QNetworkReply {

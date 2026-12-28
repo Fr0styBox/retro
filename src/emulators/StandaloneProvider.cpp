@@ -1,5 +1,7 @@
 #include "StandaloneProvider.h"
+#include "Package.h"
 
+#include <QFile>
 #include <QFileInfo>
 #include <QRegularExpression>
 
@@ -46,6 +48,25 @@ Command baseCommand(const Installation& installation, const QString& file, bool 
     return command;
 }
 
+bool needsInstall(const LaunchRequest& request, const Definition& emulator)
+{
+    const QString suffix = QFileInfo(request.file).suffix().toLower();
+    for (const Console* console : consolesFor(request, emulator))
+        if (console->packages.contains(suffix))
+            return true;
+    return false;
+}
+
+// Failed downloads are often an error page saved under the game's name.
+bool isWebPage(const QString& path)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+        return false;
+    const QByteArray start = file.read(256).trimmed().toLower();
+    return start.startsWith("<!doctype html") || start.startsWith("<html");
+}
+
 } // namespace
 
 QString titleId(const QString& file)
@@ -68,9 +89,13 @@ Command launchCommand(const Definition& emulator, const Installation& installati
     for (const QString& argument : form) {
         // Whole arguments only: a ROM called "{title}" stays itself.
         if (argument == QLatin1String("{fullscreen}"))
-            command.arguments += fullscreen ? emulator.fullscreen : QStringList();
+            command.arguments += fullscreen ? emulator.fullscreen : emulator.windowed;
         else if (argument == QLatin1String("{file}"))
             command.arguments += file;
+        else if (argument == QLatin1String("{folder}"))
+            command.arguments += QFileInfo(file).absolutePath();
+        else if (argument == QLatin1String("{name}"))
+            command.arguments += QFileInfo(file).completeBaseName();
         else if (argument == QLatin1String("{title}"))
             command.arguments += title;
         else
@@ -88,6 +113,15 @@ Command importCommand(const Definition&, const Installation& installation,
     return command;
 }
 
+Command packageCommand(const Definition& emulator, const Installation& installation,
+                       const QString& file, const Host& host)
+{
+    Command command = baseCommand(installation, file, false, host);
+    for (const QString& argument : emulator.installPackage)
+        command.arguments += argument == QLatin1String("{file}") ? file : argument;
+    return command;
+}
+
 LaunchProblem StandaloneProvider::suits(const LaunchRequest& request) const
 {
     using Kind = LaunchProblem::Kind;
@@ -100,6 +134,8 @@ LaunchProblem StandaloneProvider::suits(const LaunchRequest& request) const
     for (const Console* console : consolesFor(request, *emulator)) {
         if (console->blocked.contains(suffix))
             return { Kind::WrongFile, emulator->id, console->blocked.value(suffix) };
+        if (console->packages.contains(suffix))
+            return {};
         formats += console->formats;
     }
     if (!formats.contains(suffix)) {
@@ -129,6 +165,11 @@ LaunchProblem StandaloneProvider::check(const LaunchRequest& request) const
                      .arg(emulator->name) };
     }
 
+    if (isWebPage(request.file))
+        return { Kind::WrongFile, emulator->id,
+                 QStringLiteral("%1 is a web page, not a game. Its download probably failed. Replace it with your own copy.")
+                     .arg(QFileInfo(request.file).fileName()) };
+
     if (!request.ignoreFirmware) {
         QStringList missing;
         for (const Firmware& firmware : emulator->firmware)
@@ -139,6 +180,29 @@ LaunchProblem StandaloneProvider::check(const LaunchRequest& request) const
                      QStringLiteral("%1 needs files Retro cannot provide: %2.")
                          .arg(emulator->name, missing.join(QStringLiteral(", "))) };
     }
+
+    if (!needsInstall(request, *emulator))
+        return {};
+    const Package package = readPackage(request.file);
+    if (!package)
+        return { Kind::WrongFile, emulator->id,
+                 QStringLiteral("%1 is damaged, or not a package %2 can install.")
+                     .arg(QFileInfo(request.file).fileName(), emulator->name) };
+    if (installedProgram(package, *emulator, installation, m_host).isEmpty()) {
+        QString message = emulator->packageHelp;
+        if (package.encrypted)
+            message += QStringLiteral("\n\nThis file is encrypted. Azahar cannot install it unless you decrypt your "
+                                      "copy on your own console first.");
+        if (missingLicence(package, installation, m_host))
+            message += QStringLiteral("\n\nIt is a bought game, so RPCS3 also needs the licence from your own console: "
+                                      "%1.rap. In RPCS3, choose File, then Install Packages/Raps/Edats.").arg(package.contentId);
+        return { Kind::NeedsInstall, emulator->id, message };
+    }
+    if (!request.ignoreFirmware && missingLicence(package, installation, m_host))
+        return { Kind::MissingLicence, emulator->id,
+                 QStringLiteral("The game is installed, but it is a bought game and RPCS3 has no licence for it. Copy "
+                                "%1.rap from your own console. In RPCS3, choose File, then Install Packages/Raps/Edats.")
+                     .arg(package.contentId) };
     return {};
 }
 
@@ -147,10 +211,19 @@ GameSession* StandaloneProvider::createSession(const LaunchRequest& request, QOb
     const Definition* emulator = emulatorFor(request);
     if (!emulator)
         return nullptr;
-    const QFileInfo file(request.file);
-    return new ProcessSession(launchCommand(*emulator, locate(*emulator, m_host), file.absoluteFilePath(),
-                                            request.fullscreen, m_host),
-                              file.absolutePath(), emulator->name, parent);
+    const Installation installation = locate(*emulator, m_host);
+    // A package stands for the copy that was installed from it.
+    const QString installed = needsInstall(request, *emulator)
+        ? installedProgram(readPackage(request.file), *emulator, installation, m_host) : QString();
+    const QFileInfo file(installed.isEmpty() ? request.file : installed);
+    auto* session = new ProcessSession(launchCommand(*emulator, installation, file.absoluteFilePath(),
+                                                     request.fullscreen, m_host),
+                                       file.absolutePath(), emulator->name, parent);
+    QHash<int, QString> exits;
+    for (auto it = emulator->exits.constBegin(); it != emulator->exits.constEnd(); ++it)
+        exits.insert(it.key(), it->arg(file.completeBaseName()));
+    session->setExits(exits);
+    return session;
 }
 
 } // namespace Emulators

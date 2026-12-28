@@ -25,6 +25,8 @@ struct LaunchProblem {
         NotInstalled,
         WrongFile,
         MissingFirmware,
+        NeedsInstall,       // an installer the emulator has to unpack first
+        MissingLicence,     // installed, but bought games need a licence file
         Busy                // the emulator is being changed right now
     };
     Kind kind = Kind::None;
@@ -46,6 +48,8 @@ public:
     virtual bool hidesRetro() const = 0;
     // What to call the emulator in a message.
     virtual QString name() const = 0;
+    // What a failing exit status means, when that is known.
+    virtual QString explain(int) const { return {}; }
 
 signals:
     void started();

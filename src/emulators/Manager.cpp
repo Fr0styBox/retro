@@ -1,5 +1,6 @@
 #include "Manager.h"
 #include "../StateFile.h"
+#include "Package.h"
 #include "Payload.h"
 #include "StandaloneProvider.h"
 #include "Version.h"
@@ -64,9 +65,9 @@ QString Emulator::evidence() const
 {
     switch (m_definition.evidence) {
     case Definition::Evidence::Plays:
-        return QStringLiteral("Tested: Retro has started a test program in it and returned.");
+        return QStringLiteral("Tested: Retro has started a game or test program in it and returned.");
     case Definition::Evidence::Starts:
-        return QStringLiteral("Partly tested: it installs and starts, but no game has been tried.");
+        return QStringLiteral("Partly tested: it installs and starts, but running a game is not confirmed.");
     case Definition::Evidence::Unverified:
         break;
     }
@@ -783,6 +784,38 @@ void Manager::openFolder(const QString& id, int index)
         QDesktopServices::openUrl(QUrl::fromLocalFile(folder));
 }
 
+GameSession* Manager::continueIn(Emulator* item, const Command& command, const QString& file)
+{
+    auto* session = new ProcessSession(command, QFileInfo(file).absolutePath(), item->name(), this);
+    connect(session, &GameSession::failedToStart, this, [this, session, item](const QString& reason) {
+        session->deleteLater();
+        emit notice(QStringLiteral("Could not start %1: %2").arg(item->name(), reason));
+    });
+    connect(session, &GameSession::ended, this, [this, session]() {
+        session->deleteLater();
+        refresh();
+    });
+    session->start();
+    emit notice(QStringLiteral("Continue in %1").arg(item->name()));
+    return session;
+}
+
+bool Manager::installPackage(const QString& id, const QString& file)
+{
+    Emulator* item = emulator(id);
+    if (!item || !item->installed() || item->busy() || item->definition().titles.paths.isEmpty()
+        || !QFileInfo(file).isFile())
+        return false;
+    GameSession* session = continueIn(item, packageCommand(item->definition(), item->installation(), file, m_host), file);
+    // An emulator may refuse a file without showing anything.
+    connect(session, &GameSession::ended, this, [this, item, file]() {
+        const bool there = !installedProgram(readPackage(file), item->definition(), item->installation(), m_host).isEmpty();
+        emit notice(there ? QStringLiteral("Installed in %1. The game can be played now").arg(item->name())
+                          : QStringLiteral("%1 did not install %2").arg(item->name(), QFileInfo(file).fileName()));
+    });
+    return true;
+}
+
 bool Manager::importFirmware(const QString& id, int index, const QUrl& url)
 {
     Emulator* item = emulator(id);
@@ -798,18 +831,7 @@ bool Manager::importFirmware(const QString& id, int index, const QUrl& url)
         return refuse(QStringLiteral("This does not look like a %1 file").arg(firmware.name));
 
     if (firmware.import == Firmware::Import::Emulator) {
-        const Command command = importCommand(item->definition(), item->installation(), firmware, file, m_host);
-        auto* session = new ProcessSession(command, QFileInfo(file).absolutePath(), item->name(), this);
-        connect(session, &GameSession::failedToStart, this, [this, session, item](const QString& reason) {
-            session->deleteLater();
-            emit notice(QStringLiteral("Could not start %1: %2").arg(item->name(), reason));
-        });
-        connect(session, &GameSession::ended, this, [this, session]() {
-            session->deleteLater();
-            refresh();
-        });
-        session->start();
-        emit notice(QStringLiteral("Continue in %1").arg(item->name()));
+        continueIn(item, importCommand(item->definition(), item->installation(), firmware, file, m_host), file);
         return true;
     }
     if (firmware.import != Firmware::Import::Copy)

@@ -33,6 +33,7 @@ add_library(retro_core STATIC
     src/emulators/Installation.cpp
     src/emulators/Jobs.cpp
     src/emulators/Manager.cpp
+    src/emulators/Package.cpp
     src/emulators/Payload.cpp
     src/emulators/ProcessSession.cpp
     src/emulators/Provider.h
