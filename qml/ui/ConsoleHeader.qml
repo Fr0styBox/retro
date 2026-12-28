@@ -53,7 +53,7 @@ Item {
 
             Text {
                 textFormat: Text.PlainText
-                text: root.collection ? root.collection.name : "Games"
+                text: root.collection ? root.collection.name : "Library"
                 font.family: T.font.display
                 font.pixelSize: T.size.title * root.scale_
                 font.weight: Font.Bold

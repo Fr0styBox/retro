@@ -16,7 +16,7 @@ FocusScope {
     readonly property real scale_: T.scaleFor(root.height)
 
     // Where you are: "home", "games", or "console:<short name>" for the
-    // Games tab narrowed to one console from the filter sheet.
+    // Library tab narrowed to one console from the filter sheet.
     property string collectionKey: "home"
     // Consoles with at least one game, in lineup order.
     property var consoles: []
@@ -268,7 +268,7 @@ FocusScope {
             // The label, not its click area, lines up with the page below.
             anchors.leftMargin: (T.metric.pad - 12) * root.scale_
             scale_: root.scale_
-            tabs: [{ key: "home", label: "HOME" }, { key: "games", label: "GAMES" }]
+            tabs: [{ key: "home", label: "HOME" }, { key: "games", label: "LIBRARY" }]
             current: root.onHome ? "home" : "games"
             onSelected: function(key) {
                 root.open(key)

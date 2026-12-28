@@ -73,7 +73,7 @@ To use folders elsewhere, set `"covers"` or `"screenshots"` on the console to a 
 | Toggle wishlist on Missing Games | F | X |
 | Open filters | T | Y |
 | Cycle game grid sort modes | S | — |
-| Switch between Home and Games | Q / E | Left / right shoulder |
+| Switch between Home and Library | Q / E | Left / right shoulder |
 | Page up or down | Page Up / Page Down | Left / right trigger |
 
 Press `/` to search. To show one console, open the filters and pick it under **Console**. In the game grid, click to open details or right-click to play. On the Home game cards, click to resume or right-click for details. Click the time-to-beat estimate on a game page to enter a value such as `8h 30m`, `90m` or `2.5h`.

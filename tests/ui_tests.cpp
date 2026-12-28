@@ -207,7 +207,7 @@ void UiTests::shelfNavigation()
     QTRY_VERIFY(hasCover(shell, cover));
     QTest::keyClick(window, Qt::Key_F);
     QTRY_VERIFY(api.library()->byId("second")->favorite());
-    // Home and Games are the only two places, so E stops at Games.
+    // Home and Library are the only two places, so E stops at Library.
     QTest::keyClick(window, Qt::Key_E);
     QCOMPARE(shell->property("collectionKey").toString(), QString("games"));
     api.refreshLibrary();
@@ -225,7 +225,7 @@ void UiTests::shelfNavigation()
     };
     QVERIFY(clickText("HOME"));
     QTRY_VERIFY(shell->property("onHome").toBool());
-    QVERIFY(clickText("GAMES"));
+    QVERIFY(clickText("LIBRARY"));
     QTRY_COMPARE(shell->property("collectionKey").toString(), QString("games"));
     QTest::keyClick(window, Qt::Key_Q);
     QTRY_VERIFY(shell->property("onHome").toBool());
