@@ -28,6 +28,7 @@ add_library(retro_core STATIC
     src/Library.cpp
     src/Memory.cpp
     src/Scanner.cpp
+    src/Thumbnails.cpp
     src/Titles.cpp
     src/emulators/Host.cpp
     src/emulators/Installation.cpp

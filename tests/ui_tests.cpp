@@ -38,6 +38,7 @@ private slots:
     void initTestCase();
     void shelfNavigation();
     void legacyCoverBackend();
+    void coverThumbnails();
     void recentlyAddedSort();
     void emulatorManagerStates();
     void missingEmulatorPrompt();
@@ -75,13 +76,61 @@ static bool hasCover(QQuickItem* item, const QString& path)
 {
     if (!item->isVisible())
         return false;
-    if (item->property("source").toUrl().toLocalFile() == path
+    if (QUrl(item->property("art").toString()).toLocalFile() == path
         && item->property("status").toInt() == 1) // Image.Ready
         return true;
     for (auto* child : item->childItems())
         if (hasCover(child, path))
             return true;
     return false;
+}
+
+void UiTests::coverThumbnails()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const auto id = [](const QString& url) {
+        return QString::fromLatin1(QUrl::toPercentEncoding(url));
+    };
+    const QString path = dir.filePath("Pok\u00e9mon #1 50%.png");
+    const QString url = QUrl::fromLocalFile(path).toString(QUrl::FullyEncoded);
+    QImage art(600, 300, QImage::Format_RGB32);
+    art.fill(Qt::red);
+    QVERIFY(art.save(path));
+
+    Thumbnails thumbnails;
+    QCOMPARE(thumbnails.load(id(url), QSize(200, 0)).size(), QSize(200, 100));
+    QCOMPARE(thumbnails.load(id(url), QSize(200, 50)).size(), QSize(100, 50));
+    QCOMPARE(thumbnails.load(id(url), QSize(2000, 0)).size(), QSize(600, 300));
+
+    // A cover replaced on disk is not answered from memory.
+    art.fill(Qt::green);
+    QVERIFY(art.save(path));
+    QCOMPARE(thumbnails.load(id(url + "?v=2"), QSize(200, 0)).pixelColor(5, 5), QColor(Qt::green));
+
+    QFile fake(dir.filePath("fake.png"));
+    QVERIFY(fake.open(QIODevice::WriteOnly) && fake.write("<svg/>") > 0);
+    fake.close();
+    for (const QString& bad : { QString("https://example.invalid/a.png"), QString("file://host/a.png"),
+                                QUrl::fromLocalFile(fake.fileName()).toString(), QString() })
+        QVERIFY(thumbnails.load(id(bad), QSize(200, 0)).isNull());
+
+    // Through QML: a tile stays plain while loading, and says so when
+    // there is nothing to show.
+    QQmlEngine engine;
+    addCoverProvider(engine);
+    QQmlComponent component(&engine);
+    component.setData("CoverArt { width: 40; height: 40 }",
+                      QUrl::fromLocalFile(QStringLiteral(RETRO_TEST_QML_DIR "/ui/CoverTest.qml")));
+    QScopedPointer<QObject> cover(component.create());
+    QVERIFY2(cover, qPrintable(component.errorString()));
+    QVERIFY(cover->property("missing").toBool());
+    cover->setProperty("art", url);
+    QVERIFY(!cover->property("missing").toBool());
+    QTRY_COMPARE(cover->property("status").toInt(), 1);
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression("Could not read the cover"));
+    cover->setProperty("art", QUrl::fromLocalFile(dir.filePath("gone.png")).toString());
+    QTRY_VERIFY(cover->property("missing").toBool());
 }
 
 void UiTests::legacyCoverBackend()
@@ -144,6 +193,7 @@ void UiTests::shelfNavigation()
     registerRetroTypes();
     QStringList errors;
     QQmlApplicationEngine engine;
+    addCoverProvider(engine);
     connect(&engine, &QQmlEngine::warnings, this, [&errors](const QList<QQmlError>& warnings) {
         for (const QQmlError& warning : warnings)
             errors.append(warning.toString());
@@ -302,6 +352,7 @@ void UiTests::recentlyAddedSort()
     for (int run = 0; run < 2; ++run) {
         Api api(library, config, {}, false);
         QQmlApplicationEngine engine;
+        addCoverProvider(engine);
         engine.rootContext()->setContextProperty("api", &api);
         engine.rootContext()->setContextProperty("screenshotPath", QString());
         engine.load(QUrl::fromLocalFile(QStringLiteral(RETRO_TEST_QML_DIR "/Main.qml")));
@@ -396,6 +447,7 @@ void UiTests::emulatorManagerStates()
     api.home = machine.host.home;
 
     QQmlApplicationEngine engine;
+    addCoverProvider(engine);
     QStringList errors;
     connect(&engine, &QQmlEngine::warnings, this, [&errors](const QList<QQmlError>& warnings) {
         for (const QQmlError& warning : warnings)
@@ -478,6 +530,7 @@ void UiTests::missingEmulatorPrompt()
     registerRetroTypes();
     QStringList errors;
     QQmlApplicationEngine engine;
+    addCoverProvider(engine);
     connect(&engine, &QQmlEngine::warnings, this, [&errors](const QList<QQmlError>& warnings) {
         for (const QQmlError& warning : warnings)
             errors.append(warning.toString());
@@ -540,6 +593,7 @@ void UiTests::packagePrompt()
     registerRetroTypes();
     QStringList errors;
     QQmlApplicationEngine engine;
+    addCoverProvider(engine);
     connect(&engine, &QQmlEngine::warnings, this, [&errors](const QList<QQmlError>& warnings) {
         for (const QQmlError& warning : warnings)
             errors.append(warning.toString());

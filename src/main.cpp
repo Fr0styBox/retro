@@ -227,6 +227,7 @@ int main(int argc, char* argv[])
     registerRetroTypes();
 
     QQmlApplicationEngine engine;
+    addCoverProvider(engine);
     static CachingNetwork network;
     engine.setNetworkAccessManagerFactory(&network);
     engine.rootContext()->setContextProperty(QStringLiteral("api"), &api);

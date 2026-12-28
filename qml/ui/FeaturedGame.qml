@@ -69,15 +69,12 @@ Item {
             color: T.color.groundDeep
             clip: true
 
-            Image {
+            CoverArt {
                 anchors.fill: parent
-                source: (root.game && root.game.assets)
+                art: (root.game && root.game.assets)
                         ? (root.coverFor(root.game)
                            || root.game.assets.boxFront
                            || root.game.assets.logo || "") : ""
-                fillMode: Image.PreserveAspectFit
-                asynchronous: true
-                sourceSize.width: Math.round(parent.width * 2)
             }
 
             Rectangle {

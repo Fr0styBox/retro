@@ -43,24 +43,24 @@ Item {
             color: T.color.groundDeep
             clip: true
 
-            Image {
-                id: cover
+            Item {
                 anchors.fill: parent
-                source: root.entry ? root.entry.cover : ""
-                fillMode: Image.PreserveAspectFit
-                asynchronous: true
-                cache: true
-                sourceSize.width: Math.round(parent.width * 2)
                 // A missing game is present but not yours, and the
                 // grid should say which at a glance rather than on
                 // reading the label.
                 opacity: root.owned ? 1 : 0.34
                 Behavior on opacity { NumberAnimation { duration: T.anim.fast } }
+
+                CoverArt {
+                    id: cover
+                    anchors.fill: parent
+                    art: root.entry ? root.entry.cover : ""
+                }
             }
 
             Text {
                 anchors.centerIn: parent
-                visible: cover.status !== Image.Ready
+                visible: cover.missing
                 textFormat: Text.PlainText
                 text: root.entry ? root.entry.name.substring(0, 2).toUpperCase() : ""
                 font.family: T.font.display

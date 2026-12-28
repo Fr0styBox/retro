@@ -60,10 +60,10 @@ Item {
         color: T.color.glass
         clip: true
 
-        Image {
+        CoverArt {
             id: art
             anchors.fill: parent
-            source: {
+            art: {
                 var mine = root.covers ? root.covers.urlFor(root.game) : ""
                 if (mine !== "")
                     return mine
@@ -79,23 +79,15 @@ Item {
             // Fit, never crop. The tile is already the right shape for
             // this console, so a correct cover fills it exactly; an odd
             // one letterboxes on the glass rather than losing its edges.
-            fillMode: Image.PreserveAspectFit
-            asynchronous: true
-            cache: true
             smooth: true
             mipmap: true
-            sourceSize.width: Math.max(1, Math.round(root.width * 2))
-            opacity: status === Image.Ready ? 1 : 0
-            Behavior on opacity {
-                NumberAnimation { duration: T.anim.normal }
-            }
         }
 
         // Fallback: initials on glass, so a missing cover still reads as
         // a deliberate tile rather than a broken image.
         Column {
             anchors.centerIn: parent
-            visible: art.status !== Image.Ready
+            visible: art.missing
             spacing: 4 * root.scale_
             width: parent.width - 16 * root.scale_
 

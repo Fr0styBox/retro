@@ -81,13 +81,9 @@ FocusScope {
                     color: T.color.groundDeep
                     clip: true
 
-                    Image {
+                    CoverArt {
                         anchors.fill: parent
-                        source: modelData.cover
-                        fillMode: Image.PreserveAspectFit
-                        asynchronous: true
-                        cache: true
-                        sourceSize.width: Math.round(parent.width * 2)
+                        art: modelData.cover
                     }
                 }
 

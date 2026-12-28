@@ -139,11 +139,11 @@ Item {
                     color: T.color.groundDeep
                     clip: true
 
-                    // Initials until (or unless) artwork loads, as on the
-                    // grid: an empty square reads as a broken image.
+                    // Initials when there is no artwork, as on the grid: a
+                    // square that stays empty reads as a broken image.
                     Text {
                         anchors.centerIn: parent
-                        visible: thumbArt.status !== Image.Ready
+                        visible: thumbArt.missing
                         text: {
                             if (!card.game || !card.game.title)
                                 return "?"
@@ -161,16 +161,13 @@ Item {
                         color: T.color.textDim
                     }
 
-                    Image {
+                    CoverArt {
                         id: thumbArt
                         anchors.fill: parent
-                        source: (card.game && card.game.assets)
+                        art: (card.game && card.game.assets)
                                 ? (root.coverFor(card.game)
                                    || card.game.assets.boxFront
                                    || card.game.assets.logo || "") : ""
-                        fillMode: Image.PreserveAspectFit
-                        asynchronous: true
-                        sourceSize.width: Math.round(parent.width * 2)
                     }
 
                     // resume affordance
