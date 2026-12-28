@@ -15,18 +15,16 @@ FocusScope {
 
     readonly property real scale_: T.scaleFor(root.height)
 
+    // Where you are: "home", "games", or "console:<short name>" for the
+    // Games tab narrowed to one console from the filter sheet.
     property string collectionKey: "home"
-    readonly property int collectionIndex: {
-        if (collectionKey === "games")
-            return sidebar.indexGames
-        if (collectionKey === "favourites" && sidebar.hasFavourites)
-            return sidebar.indexFavourites
-        const index = sidebar.rows.findIndex(row => "console:" + row.shortName === collectionKey)
-        return index < 0 ? sidebar.indexHome : sidebar.pinnedCount + index
-    }
+    // Consoles with at least one game, in lineup order.
+    property var consoles: []
+    // Null for every console, and for one that is no longer in the library.
+    readonly property var openConsole:
+        consoles.find(c => "console:" + c.shortName === collectionKey) || null
     property int sortMode: 0
     property bool sortAscending: Sort.defaultAscending(0)
-    property bool showEmpty: true   // the rail is a console lineup, not just a filter
     property var detailGame: null
     property var hoverGame: null
     property bool filtersOpen: false
@@ -34,50 +32,37 @@ FocusScope {
     readonly property bool inDetail: !!detailGame
 
     // Pages that take over the whole frame: "" is the shelf, the rest
-    // are the collection side of the app. The rail, the grid and the
-    // dock all hide behind this, so these are not another panel on top
+    // are the collection side of the app. The top bar, the grid and
+    // the dock all hide behind this, so these are not another panel on top
     // of the shelf — they are where you are.
     property string page: ""
     property var openFranchise: null
     property string openEmulator: ""
     readonly property bool pageOpen: page !== ""
 
-    // Home is a place with no shelf behind it; everything else in the
-    // rail picks a set of games.
-    readonly property bool onHome: collectionIndex === sidebar.indexHome
+    // Home is a place with no shelf behind it; anything else is a set
+    // of games.
+    readonly property bool onHome: collectionKey === "home"
 
     // The game whose artwork is on the backdrop and whose name is in the
     // centre pill: the detail page's game, else whatever is pointed at.
     readonly property var focusGame: inDetail ? detailGame : hoverGame
 
-    // Adding Home at the top moved every row below it down by one, so a
-    // remembered index from before now names a different console. There
-    // is no way to tell which one it meant, so the stamp says which
-    // numbering a stored index belongs to and an older one is dropped
-    // rather than honoured into the wrong place.
-    readonly property int railVersion: 2
-
-    function selectCollection(index) {
-        if (index === sidebar.indexGames)
-            collectionKey = "games"
-        else if (index === sidebar.indexFavourites && sidebar.hasFavourites)
-            collectionKey = "favourites"
-        else if (index >= sidebar.pinnedCount && sidebar.rows[index - sidebar.pinnedCount])
-            collectionKey = "console:" + sidebar.rows[index - sidebar.pinnedCount].shortName
-        else
-            collectionKey = "home"
+    function open(key) {
+        collectionKey = key
         grid.currentIndex = 0
+        persist()
     }
 
-    // Refresh temporarily empties the model before restoring saved stars.
-    // Only leave Favourites when the last star really is gone.
-    function checkFavourites() {
-        if (collectionKey !== "favourites" || api.refreshing || sidebar.hasFavourites)
-            return
-        collectionKey = "home"
-        persist()
-        if (grid.activeFocus)
-            focusShelf()
+    function rebuildConsoles() {
+        const found = []
+        for (let i = 0; i < api.collections.count; i++) {
+            const c = api.collections.get(i)
+            if (c && c.count > 0)
+                found.push(c)
+        }
+        found.sort((a, b) => a.order - b.order || String(a.name).localeCompare(String(b.name)))
+        consoles = found
     }
 
     function focusShelf() {
@@ -88,11 +73,10 @@ FocusScope {
     }
 
     Component.onCompleted: {
-        showEmpty = api.memory.has("showEmpty") ? api.memory.get("showEmpty") : true
-        if (api.memory.has("collectionKey"))
-            collectionKey = api.memory.get("collectionKey")
-        else if (api.memory.get("railVersion") === railVersion && api.memory.has("collectionIndex"))
-            selectCollection(api.memory.get("collectionIndex"))
+        rebuildConsoles()
+        // Favourites used to be a place of its own; it is a filter now.
+        const key = api.memory.has("collectionKey") ? api.memory.get("collectionKey") : "home"
+        collectionKey = key === "favourites" ? "games" : key
         sortMode        = Sort.restore(api.memory.has("sortMode") ? api.memory.get("sortMode") : "")
         sortAscending   = api.memory.has("sortAscending") ? api.memory.get("sortAscending")
                                                           : Sort.defaultAscending(sortMode)
@@ -168,12 +152,9 @@ FocusScope {
     }
 
     function persist() {
-        api.memory.set("railVersion", railVersion)
-        api.memory.set("collectionIndex", collectionIndex)
         api.memory.set("collectionKey", collectionKey)
         api.memory.set("sortMode", Sort.label(sortMode))
         api.memory.set("sortAscending", sortAscending)
-        api.memory.set("showEmpty", showEmpty)
     }
 
     // ── the shelf ────────────────────────────────────────────────────
@@ -183,13 +164,8 @@ FocusScope {
     GameFilter {
         id: shownGames
         sourceModel: api.allGames
-        collection: {
-            if (root.collectionIndex < sidebar.pinnedCount) return ""
-            var r = sidebar.rows[root.collectionIndex - sidebar.pinnedCount]
-            return (r && r.shortName) ? r.shortName : ""
-        }
+        collection: root.openConsole ? root.openConsole.shortName : ""
         favouritesOnly: filterPanel.favouritesOnly
-                        || root.collectionIndex === sidebar.indexFavourites
         search: search.text
         genres: filterPanel.genres
         decades: filterPanel.decades
@@ -236,13 +212,6 @@ FocusScope {
         sortAscending: false
     }
 
-    GameFilter {
-        id: favouriteGames
-        sourceModel: api.allGames
-        favouritesOnly: true
-        sortMode: "franchise"
-    }
-
     // ── covers set from inside the launcher ─────────────────────────
     CoverStore { id: coverStore }
 
@@ -254,12 +223,11 @@ FocusScope {
             emulatorPrompt.ask(what, emulator, message, game)
         }
         function onNotice(text) { toast.show(text) }
-        function onRefreshingChanged() { root.checkFavourites() }
         function onLibraryChanged() {
             root.restoreOpenItems()
             if (emulatorPrompt.visible)
                 emulatorPrompt.game = root.gameById(emulatorPrompt.gameId)
-            sidebar.rebuild()
+            root.rebuildConsoles()
             filterPanel.tally()
         }
     }
@@ -272,10 +240,7 @@ FocusScope {
     }
 
     // ── top bar ──────────────────────────────────────────────────────
-    // Search and sort, and nothing else. The collection pill repeated
-    // what the rail already says; the centre pill carried the pointed-at
-    // game's wordmark, which is taken out for now. focusGame stays: the
-    // blurred Backdrop behind the grid still follows it.
+    // The two places on the left, search and sort on the right.
     Item {
         id: topbar
         anchors.top: parent.top
@@ -284,6 +249,32 @@ FocusScope {
         height: T.metric.topbarH * root.scale_
         visible: (!root.inDetail) && !root.pageOpen
         z: 5
+
+        Rectangle {
+            anchors.fill: parent
+            color: T.color.surface
+            Rectangle {
+                anchors.bottom: parent.bottom
+                width: parent.width
+                height: 1
+                color: T.color.stroke
+            }
+        }
+
+        NavBar {
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.left: parent.left
+            // The label, not its click area, lines up with the page below.
+            anchors.leftMargin: (T.metric.pad - 12) * root.scale_
+            scale_: root.scale_
+            tabs: [{ key: "home", label: "HOME" }, { key: "games", label: "GAMES" }]
+            current: root.onHome ? "home" : "games"
+            onSelected: function(key) {
+                root.open(key)
+                root.focusShelf()
+            }
+        }
 
         // right: search + sort
         Row {
@@ -341,7 +332,7 @@ FocusScope {
                 height: T.metric.pillH * root.scale_
                 scale_: root.scale_
                 onTextChanged: if (text.length > 0 && root.onHome)
-                    root.selectCollection(sidebar.indexGames)
+                    root.open("games")
                 onReleased: root.focusShelf()
             }
 
@@ -397,76 +388,33 @@ FocusScope {
         }
     }
 
-    // ── console rail ─────────────────────────────────────────────────
-    Sidebar {
-        id: sidebar
-        anchors.top: topbar.bottom
-        anchors.left: parent.left
-        anchors.bottom: dock.top
-        anchors.leftMargin: T.metric.pad * root.scale_
-        anchors.bottomMargin: 10 * root.scale_
-        anchors.topMargin: 2 * root.scale_
-        width: T.metric.railWidth * root.scale_
-        scale_: root.scale_
-        currentIndex: root.collectionIndex
-        favouriteCount: favouriteGames.count
-        showEmpty: root.showEmpty
-        visible: !root.inDetail && !root.pageOpen
-        z: 4
-
-        onHasFavouritesChanged: root.checkFavourites()
-
-        onSelected: function(index) {
-            root.selectCollection(index)
-            root.persist()
-            root.focusShelf()
-        }
-    }
-
     // ── console masthead ─────────────────────────────────────────────
     ConsoleHeader {
         id: consoleHeader
         anchors.top: topbar.bottom
-        anchors.left: sidebar.right
+        anchors.left: parent.left
         anchors.right: parent.right
-        anchors.leftMargin: 16 * root.scale_
+        anchors.leftMargin: T.metric.pad * root.scale_
         anchors.rightMargin: T.metric.pad * root.scale_
         anchors.topMargin: 4 * root.scale_
-        height: 64 * root.scale_
+        // Home opens straight onto its cards; the tab already names it.
+        height: root.onHome ? 0 : 64 * root.scale_
         scale_: root.scale_
-        visible: !root.inDetail && !root.pageOpen
+        visible: !root.onHome && !root.inDetail && !root.pageOpen
         z: 4
-        isAll: root.collectionIndex < sidebar.pinnedCount
-        headingOverride: root.onHome ? "Home"
-                       : root.collectionIndex === sidebar.indexFavourites
-                       ? "Favourites" : ""
-        countVisible: !root.onHome
-        // Qt.resolvedUrl, not a bare path: QML resolves a relative url
-        // against the file it is written in only for a plain literal,
-        // and this is a conditional. Without it the string travels on
-        // unresolved and lands against whichever component finally
-        // hands it to an Image.
-        glyph: root.onHome ? Qt.resolvedUrl("ui/icons/home.svg")
-             : root.collectionIndex === sidebar.indexGames
-             ? Qt.resolvedUrl("ui/icons/games.svg") : ""
-        subtitle: root.onHome ? "Your library" : ""
+        glyph: root.openConsole ? "" : Qt.resolvedUrl("ui/icons/games.svg")
         gameCount: shownGames.count
-        collection: {
-            if (root.collectionIndex < sidebar.pinnedCount)
-                return null
-            var r = sidebar.rows[root.collectionIndex - sidebar.pinnedCount]
-            return r ? r.collection : null
-        }
+        collection: root.openConsole
     }
 
     // ── home ────────────────────────────────────────────────────────
     HomeView {
         id: home
         anchors.top: consoleHeader.bottom
-        anchors.left: sidebar.right
+        anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: dock.top
-        anchors.leftMargin: 16 * root.scale_
+        anchors.leftMargin: T.metric.pad * root.scale_
         anchors.rightMargin: T.metric.pad * root.scale_
         anchors.topMargin: 8 * root.scale_
         anchors.bottomMargin: 4 * root.scale_
@@ -482,18 +430,7 @@ FocusScope {
         owned: api.allGames ? api.allGames.count : 0
         completed: api.completedCount
         playTimeTotal: api.playTimeTotal
-        // The ones with something on them. The rail lists all 27 as a
-        // lineup, but "117 games across 27 consoles" is not true when
-        // seven of them are empty.
-        consoles: {
-            var n = 0
-            for (var i = 0; i < api.collections.count; i++) {
-                var c = api.collections.get(i)
-                if (c && c.count > 0)
-                    n++
-            }
-            return n
-        }
+        consoles: root.consoles.length
         playable: {
             if (!api.allGames)
                 return 0
@@ -582,10 +519,12 @@ FocusScope {
     GameGrid {
         id: grid
         anchors.top: consoleHeader.bottom
-        anchors.left: sidebar.right
+        anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: dock.top
-        anchors.leftMargin: 6 * root.scale_
+        // The grid insets its first tile by a gap; this lines it up with
+        // the masthead.
+        anchors.leftMargin: (T.metric.pad - T.metric.gap) * root.scale_
         anchors.rightMargin: T.metric.pad * root.scale_ - 6 * root.scale_
         anchors.bottomMargin: 4 * root.scale_
         scale_: root.scale_
@@ -593,12 +532,7 @@ FocusScope {
         covers: coverStore
         // "All games" mixes every console, so there is no single correct
         // shape; a square cell lets each cover letterbox symmetrically.
-        tileRatio: {
-            if (root.collectionIndex < sidebar.pinnedCount)
-                return 1.0        // mixed consoles: square cells letterbox evenly
-            var r = sidebar.rows[root.collectionIndex - sidebar.pinnedCount]
-            return (r && r.ratio) ? r.ratio : 1.0
-        }
+        tileRatio: root.openConsole ? root.openConsole.ratio || 1.0 : 1.0
         visible: !root.inDetail && !root.onHome && !root.pageOpen
         focus: true
         z: 3
@@ -642,12 +576,10 @@ FocusScope {
                 if (api.pad.connected) {
                     return "✦  " + api.pad.name + "   ·   "
                          + "D-pad moves  ·  A opens  ·  B backs out  ·  "
-                         + "X favourites  ·  Y filters  ·  LB/RB change console"
+                         + "X favourites  ·  Y filters  ·  LB/RB switch tabs"
                 }
                 var bits = ["Click opens", "Right-click plays", "/ searches",
-                            "F favourites", "T filters",
-                            root.showEmpty ? "H hides empty consoles"
-                                           : "H shows all consoles"]
+                            "F favourites", "T filters", "Q/E switch tabs"]
                 return bits.join("  ·  ")
             }
             font.family: T.font.ui
@@ -714,12 +646,20 @@ FocusScope {
         property real implicitContentHeight: 430 * root.scale_
         scale_: root.scale_
         source: shownGames
+        consoles: root.consoles
+        platform: root.openConsole ? root.openConsole.shortName : ""
         visible: root.filtersOpen && !root.inDetail
         focus: visible
         z: 15
 
         onClosed: root.filtersOpen = false
         onChanged: grid.currentIndex = 0
+        onPlatformPicked: function(shortName) {
+            if (shortName !== "")
+                root.open("console:" + shortName)
+            else if (!root.onHome)
+                root.open("games")
+        }
     }
 
     // ── toast ────────────────────────────────────────────────────────
@@ -882,12 +822,6 @@ FocusScope {
             if (fg) fg.favorite = !fg.favorite
             return
         }
-        if (event.key === Qt.Key_H && !event.isAutoRepeat) {
-            event.accepted = true
-            root.showEmpty = !root.showEmpty
-            root.persist()
-            return
-        }
         if (api.keys.isCancel(event) && !event.isAutoRepeat) {
             event.accepted = true
             if (root.filtersOpen)
@@ -896,20 +830,11 @@ FocusScope {
                 search.clear()
             return
         }
-        if (api.keys.isPrevPage(event)) {
+        if (api.keys.isPrevPage(event) || api.keys.isNextPage(event)) {
             event.accepted = true
-            if (root.collectionIndex > 0) {
-                root.selectCollection(root.collectionIndex - 1)
-                root.persist()
-                root.focusShelf()
-            }
-            return
-        }
-        if (api.keys.isNextPage(event)) {
-            event.accepted = true
-            if (root.collectionIndex < sidebar.rows.length + sidebar.pinnedCount - 1) {
-                root.selectCollection(root.collectionIndex + 1)
-                root.persist()
+            const home = api.keys.isPrevPage(event)
+            if (home !== root.onHome) {
+                root.open(home ? "home" : "games")
                 root.focusShelf()
             }
             return

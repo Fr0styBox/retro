@@ -106,8 +106,10 @@ FocusScope {
         cellWidth: tileW + gap
         cellHeight: tileH + gap
 
-        leftMargin: gap
-        rightMargin: gap
+        // Each cell already carries half a gap on either side of its tile;
+        // a full one here would push the last column off the row.
+        leftMargin: gap / 2
+        rightMargin: gap / 2
         topMargin: gap
         bottomMargin: gap
 

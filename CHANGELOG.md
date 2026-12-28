@@ -11,6 +11,7 @@
 
 ### Changed
 
+- **Home** and **Games** tabs in the top bar replace the sidebar, leaving more room for covers. Pick a console or your favourites from **Filters**. `Q`/`E` and the shoulder buttons switch tabs, and `H` no longer does anything.
 - Leaving out `emulator` used to mean browse only. For the 22 known console IDs it now selects the managed emulator. Set `"emulator": null` to browse only. Your own `program` commands work as before.
 - Games from a Pegasus export start in the managed emulator for their console. Launch commands in the export still need `--trust-legacy-launch`, and take precedence when you use it.
 - Retro says when a console has no emulator, when a ROM is really a web page, and why MAME refused a set.

@@ -7,8 +7,7 @@
 // it tint the whole frame made contrast drift from game to game.
 //
 // Adapted for desktop: pointer affordances replace controller hints, and
-// a left rail replaces the handheld's category dock, because 20-odd
-// systems do not fit in a dock.
+// tabs in the top bar replace the handheld's category dock.
 
 var color = {
     // ── a near-black ground ──────────────────────────────────────────
@@ -21,7 +20,7 @@ var color = {
     // the box art is the only thing on the page that should be bright.
     ground:     "#0a0b0d",   // the whole frontend sits on this
     groundDeep: "#000000",   // behind the ground: dock strip, lightbox
-    surface:    "#131519",   // rail, panels, pills
+    surface:    "#131519",   // top bar, panels, pills
     surfaceUp:  "#1c1f24",   // hovered row, input field
     surfacePress: "#24282f",
 
@@ -105,7 +104,6 @@ var size = {
 }
 
 var metric = {
-    railWidth:   236,
     topbarH:     64,
     dockH:       62,
     pad:         18,

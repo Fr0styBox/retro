@@ -417,7 +417,7 @@ bool Library::apply(const QJsonObject& root, const QString& error)
             for (Game* g : group)
                 g->setAmbiguous(true);
 
-    // Collections with no games are kept: the rail offers to show them,
+    // Collections with no games are kept: the shell decides what to show,
     // and a console you have not filled yet is still part of the shelf.
     const QList<Game*> previousGames = m_games.games();
     const QList<Collection*> previousCollections = m_collections.items();

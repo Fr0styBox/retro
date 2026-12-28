@@ -49,6 +49,19 @@ private:
 
 // The interface looks for emulators as soon as it starts. Give it an
 // empty computer rather than the one the tests run on.
+static QQuickItem* visibleText(QQuickItem* item, const QString& text)
+{
+    if (!item->isVisible())
+        return nullptr;
+    if (item->property("text").toString() == text)
+        return item;
+    for (auto* child : item->childItems()) {
+        if (auto* match = visibleText(child, text))
+            return match;
+    }
+    return nullptr;
+}
+
 void UiTests::initTestCase()
 {
     QVERIFY(m_home.isValid());
@@ -194,13 +207,27 @@ void UiTests::shelfNavigation()
     QTRY_VERIFY(hasCover(shell, cover));
     QTest::keyClick(window, Qt::Key_F);
     QTRY_VERIFY(api.library()->byId("second")->favorite());
+    // Home and Games are the only two places, so E stops at Games.
     QTest::keyClick(window, Qt::Key_E);
-    QTRY_COMPARE(shell->property("collectionKey").toString(), QString("favourites"));
+    QCOMPARE(shell->property("collectionKey").toString(), QString("games"));
     api.refreshLibrary();
     QTRY_VERIFY(!api.refreshing());
-    QCOMPARE(shell->property("collectionKey").toString(), QString("favourites"));
+    QCOMPARE(shell->property("collectionKey").toString(), QString("games"));
     QTest::keyClick(window, Qt::Key_F);
     QTRY_VERIFY(!api.library()->byId("second")->favorite());
+    const auto clickText = [&](const char* text) {
+        auto* item = visibleText(shell, text);
+        if (!item)
+            return false;
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint());
+        return true;
+    };
+    QVERIFY(clickText("HOME"));
+    QTRY_VERIFY(shell->property("onHome").toBool());
+    QVERIFY(clickText("GAMES"));
+    QTRY_COMPARE(shell->property("collectionKey").toString(), QString("games"));
+    QTest::keyClick(window, Qt::Key_Q);
     QTRY_VERIFY(shell->property("onHome").toBool());
     QTest::keyClick(window, Qt::Key_Left);
     QTest::keyClick(window, Qt::Key_Return);
@@ -238,19 +265,6 @@ void UiTests::shelfNavigation()
     QTRY_VERIFY(!shell->property("inDetail").toBool());
 
     QVERIFY2(errors.isEmpty(), qPrintable(errors.join('\n')));
-}
-
-static QQuickItem* visibleText(QQuickItem* item, const QString& text)
-{
-    if (!item->isVisible())
-        return nullptr;
-    if (item->property("text").toString() == text)
-        return item;
-    for (auto* child : item->childItems()) {
-        if (auto* match = visibleText(child, text))
-            return match;
-    }
-    return nullptr;
 }
 
 void UiTests::recentlyAddedSort()
@@ -307,6 +321,28 @@ void UiTests::recentlyAddedSort()
         }
         QVERIFY(gridModel);
         QTRY_COMPARE(gridModel->rowCount(), 2);
+
+        // The filter sheet picks the console, and lets go of it.
+        const auto pick = [&](const char* text) {
+            auto* chip = visibleText(shell, text);
+            if (chip)
+                QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                                  chip->mapToScene(QPointF(chip->width() / 2, chip->height() / 2)).toPoint());
+            return chip != nullptr;
+        };
+        QTest::keyClick(window, Qt::Key_T);
+        QTRY_VERIFY(visibleText(shell, "Other console"));
+        QTRY_VERIFY(visibleText(shell, "Other console")->width() > 0);
+        QVERIFY(pick("Other console"));
+        QTRY_COMPARE(shell->property("collectionKey").toString(), QString("console:other"));
+        QTRY_COMPARE(gridModel->rowCount(), 1);
+        QVERIFY(pick("Clear all"));
+        QTRY_COMPARE(shell->property("collectionKey").toString(), QString("games"));
+        QTRY_COMPARE(gridModel->rowCount(), 3);
+        QVERIFY(QMetaObject::invokeMethod(shell, "open", Q_ARG(QVariant, "console:demo")));
+        QTRY_COMPARE(gridModel->rowCount(), 2);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!shell->property("filtersOpen").toBool());
 
         if (run == 0) {
             QCOMPARE(gridModel->sortMode(), QString("playTime"));
