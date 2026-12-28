@@ -10,6 +10,7 @@ endfunction()
 
 retro_add_test(library_tests)
 retro_add_test(metadata_tests)
+retro_add_test(emulator_tests)
 retro_add_test(gamepad_tests)
 retro_add_test(ui_tests)
 target_compile_definitions(ui_tests PRIVATE RETRO_TEST_QML_DIR="${PROJECT_SOURCE_DIR}/qml")

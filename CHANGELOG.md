@@ -1,5 +1,20 @@
 # Release notes
 
+## Unreleased
+
+### New
+
+- **Emulators.** Install, update, open and remove standalone emulators for 20 consoles from Home, one at a time or everything your library needs. Downloads are checked against their published checksums. [Sources, limits and test results](docs/EMULATORS.md)
+- **Play without writing a command.** A console with a known ID uses its emulator automatically. If it is missing, Retro offers to install it when you start a game.
+- **Firmware status and import** for the emulators that need files from your console.
+
+### Changed
+
+- Leaving out `emulator` used to mean browse only. For the 20 known console IDs it now selects the managed emulator. Set `"emulator": null` to browse only. Your own `program` commands work as before.
+- Games from a Pegasus export start in the managed emulator for their console. Launch commands in the export still need `--trust-legacy-launch`, and take precedence when you use it.
+- Installed PS3, PS4 and Vita games named `eboot` take their title from their folder.
+- The example configuration no longer uses RetroArch.
+
 ## v1.0.0
 
 Retro’s first stable release for Linux x86-64. Your v0.1.0 progress, favourites, completion marks and chosen covers carry over unchanged.

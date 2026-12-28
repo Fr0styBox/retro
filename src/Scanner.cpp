@@ -1,6 +1,7 @@
 #include "Scanner.h"
 #include "Artwork.h"
 #include "Titles.h"
+#include "emulators/Registry.h"
 
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -48,14 +49,26 @@ bool readConfig(const QString& path, QJsonObject& config, QString& error)
     return true;
 }
 
-bool readEmulator(const QJsonValue& value, QString& program, QJsonArray& arguments)
+// Fills either an emulator Retro manages or a custom command. Left out,
+// the console's own emulator is used; null asks for neither.
+bool readEmulator(const QJsonValue& value, const QString& system,
+                  QString& managed, QString& program, QJsonArray& arguments)
 {
-    if (value.isUndefined() || value.isNull())
+    if (value.isUndefined()) {
+        if (const Emulators::Console* console = Emulators::console(system))
+            managed = console->emulator;
+        return true;
+    }
+    if (value.isNull())
         return true;
     if (!value.isObject())
         return false;
 
     const QJsonObject emulator = value.toObject();
+    if (emulator.contains(QLatin1String("id"))) {
+        managed = emulator.value("id").toString();
+        return emulator.size() == 1 && Emulators::definition(managed);
+    }
     program = emulator.value("program").toString();
     if (program.trimmed().isEmpty() || program.contains(QChar::Null)
         || program.startsWith(QLatin1String(":/"))
@@ -77,6 +90,20 @@ bool readEmulator(const QJsonValue& value, QString& program, QJsonArray& argumen
             return false;
     }
     return true;
+}
+
+// Installed PS3, PS4 and Vita games are all called eboot; their folder
+// has the name.
+QString gameName(const QFileInfo& file)
+{
+    if (file.completeBaseName().compare(QLatin1String("eboot"), Qt::CaseInsensitive) != 0)
+        return file.completeBaseName();
+    QDir folder = file.absoluteDir();
+    while (folder.dirName() == QLatin1String("USRDIR") || folder.dirName() == QLatin1String("PS3_GAME")) {
+        if (!folder.cdUp())
+            break;
+    }
+    return folder.dirName().isEmpty() ? file.completeBaseName() : folder.dirName();
 }
 
 QString gameId(const QString& systemId, const QString& relativePath)
@@ -202,10 +229,10 @@ bool scanLibrary(const QString& configPath, QJsonObject& library, QString& error
             return false;
         }
 
-        QString program;
+        QString managed, program;
         QJsonArray arguments;
-        if (!readEmulator(system.value("emulator"), program, arguments)) {
-            error = QStringLiteral("System '%1' has an invalid emulator. Use a program name or an absolute program path and an array of argument strings.").arg(id);
+        if (!readEmulator(system.value("emulator"), id, managed, program, arguments)) {
+            error = QStringLiteral("System '%1' has an invalid emulator. Use a program name or an absolute program path and an array of argument strings, or the id of an emulator Retro manages.").arg(id);
             return false;
         }
 
@@ -268,13 +295,14 @@ bool scanLibrary(const QString& configPath, QJsonObject& library, QString& error
         int covered = 0;
         for (const QFileInfo& info : files) {
             const QString relativePath = root.relativeFilePath(info.filePath());
-            const QString base = info.completeBaseName();
+            const QString base = gameName(info);
             QJsonObject game{
                 { "id", gameId(id, relativePath) },
                 { "title", base },
                 { "collection", id },
                 { "file", info.filePath() },
                 { "added", info.lastModified().toSecsSinceEpoch() },
+                { "emulator", managed },
                 { "launchProgram", program },
                 { "launchArguments", arguments }
             };
@@ -310,7 +338,7 @@ bool scanLibrary(const QString& configPath, QJsonObject& library, QString& error
             { "brand", system.value("brand") }, { "year", system.value("year") },
             { "order", collections.size() }, { "count", files.size() },
             { "directory", root.absolutePath() }, { "program", program },
-            { "covers", covered }
+            { "emulator", managed }, { "covers", covered }
         });
     }
 

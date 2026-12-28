@@ -45,6 +45,7 @@ Game::Game(const QJsonObject& j, Collection* collection, QObject* parent)
     , m_genre(j.value("genre").toString())
     , m_file(j.value("file").toString())
     , m_blocked(j.value("blocked").toString())
+    , m_emulator(j.value("emulator").toString())
     , m_players(qMax(1, j.value("players").toInt(1)))
     , m_releaseYear(qBound(0, j.value("releaseYear").toInt(), 9999))
     , m_timeToBeat(qMax(0, j.value("timeToBeat").toInt()))
@@ -76,6 +77,14 @@ QString Game::legacyScan() const
 {
     // Decode only when this game's details are opened.
     return Covers::legacyScanSource(m_legacyScan);
+}
+
+void Game::setBlocked(const QString& reason)
+{
+    if (m_blocked == reason)
+        return;
+    m_blocked = reason;
+    emit blockedChanged();
 }
 
 void Game::setFavorite(bool v)

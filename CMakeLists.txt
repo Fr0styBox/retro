@@ -29,6 +29,17 @@ add_library(retro_core STATIC
     src/Memory.cpp
     src/Scanner.cpp
     src/Titles.cpp
+    src/emulators/Host.cpp
+    src/emulators/Installation.cpp
+    src/emulators/Jobs.cpp
+    src/emulators/Manager.cpp
+    src/emulators/Payload.cpp
+    src/emulators/ProcessSession.cpp
+    src/emulators/Provider.h
+    src/emulators/Registry.cpp
+    src/emulators/ReleaseFeed.cpp
+    src/emulators/StandaloneProvider.cpp
+    src/emulators/Version.cpp
 )
 target_include_directories(retro_core PUBLIC src)
 target_link_libraries(retro_core PUBLIC
@@ -53,7 +64,7 @@ endif()
 install(FILES README.md ROADMAP.md CHANGELOG.md CONTRIBUTING.md SECURITY.md
     DESTINATION "${CMAKE_INSTALL_DOCDIR}")
 install(FILES desktop/retro.svg DESTINATION "${CMAKE_INSTALL_DOCDIR}/desktop")
-install(FILES docs/INSTALL.md docs/GUIDE.md docs/ASSET-OWNERSHIP.md docs/THIRD-PARTY-NOTICES.md
+install(FILES docs/INSTALL.md docs/GUIDE.md docs/EMULATORS.md docs/ASSET-OWNERSHIP.md docs/THIRD-PARTY-NOTICES.md
     DESTINATION "${CMAKE_INSTALL_DOCDIR}/docs")
 install(DIRECTORY docs/licenses/ DESTINATION "${CMAKE_INSTALL_DOCDIR}/docs/licenses")
 install(FILES docs/images/home.png docs/images/library.png

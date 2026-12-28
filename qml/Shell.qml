@@ -39,6 +39,7 @@ FocusScope {
     // of the shelf — they are where you are.
     property string page: ""
     property var openFranchise: null
+    property string openEmulator: ""
     readonly property bool pageOpen: page !== ""
 
     // Home is a place with no shelf behind it; everything else in the
@@ -249,10 +250,15 @@ FocusScope {
     Connections {
         target: api
         function onLaunchFailed(message, game) { toast.show(message) }
+        function onLaunchNeeds(what, emulator, message, game) {
+            emulatorPrompt.ask(what, emulator, message, game)
+        }
         function onNotice(text) { toast.show(text) }
         function onRefreshingChanged() { root.checkFavourites() }
         function onLibraryChanged() {
             root.restoreOpenItems()
+            if (emulatorPrompt.visible)
+                emulatorPrompt.game = root.gameById(emulatorPrompt.gameId)
             sidebar.rebuild()
             filterPanel.tally()
         }
@@ -506,6 +512,7 @@ FocusScope {
         onRandomRequested: root.openRandom()
         onCollectionsRequested: root.page = "collections"
         onMissingRequested: root.page = "missing"
+        onEmulatorsRequested: root.openEmulators("")
         emptyMessage: api.error
     }
 
@@ -522,7 +529,8 @@ FocusScope {
         visible: active
         sourceComponent: root.page === "collections" ? collectionsPage
                        : root.page === "franchise" ? franchisePage
-                       : root.page === "missing" ? missingPage : null
+                       : root.page === "missing" ? missingPage
+                       : root.page === "emulators" ? emulatorsPage : null
         onLoaded: item.forceActiveFocus()
     }
 
@@ -552,6 +560,15 @@ FocusScope {
             scale_: root.scale_
             onClosed: root.page = ""
             onEntryActivated: function(entry) { root.openCatalogueEntry(entry) }
+        }
+    }
+
+    Component {
+        id: emulatorsPage
+        EmulatorsPage {
+            scale_: root.scale_
+            startAt: root.openEmulator
+            onClosed: root.page = ""
         }
     }
 
@@ -767,10 +784,50 @@ FocusScope {
         onCompletionToggled: function(game) { root.toggleCompleted(game) }
     }
 
+    // ── what a game needs before it can start ────────────────────────
+    EmulatorPrompt {
+        id: emulatorPrompt
+        anchors.fill: parent
+        scale_: root.scale_
+        visible: false
+        z: 18
+
+        onClosed: root.closePrompt()
+        onLaunchRequested: function(game, anyway) {
+            root.closePrompt()
+            if (anyway)
+                api.launchAnyway(game)
+            else
+                root.launch(game)
+        }
+        onEmulatorsRequested: function(id) {
+            emulatorPrompt.visible = false
+            root.detailGame = null
+            root.openEmulators(id)
+        }
+    }
+
     // ── actions ──────────────────────────────────────────────────────
     function launch(game) {
         if (game)
             game.launch()
+    }
+
+    function openEmulators(id) {
+        openEmulator = id
+        page = "emulators"
+        if (collectionPage.item)
+            collectionPage.item.forceActiveFocus()
+    }
+
+    function closePrompt() {
+        emulatorPrompt.visible = false
+        if (inDetail)
+            detail.forceActiveFocus()
+        else if (pageOpen && collectionPage.item)
+            collectionPage.item.forceActiveFocus()
+        else
+            focusShelf()
     }
 
     function openDetail(game) {

@@ -1,13 +1,16 @@
 #pragma once
 #include <QObject>
-#include <QProcess>
 #include <QPointer>
 #include <QElapsedTimer>
 #include <QStringList>
 #include <QWindow>
+#include "emulators/Provider.h"
 
 class Game;
 class QQuickWindow;
+
+// The request that describes a game to a provider.
+Emulators::LaunchRequest launchRequest(const Game* game);
 
 // Runs a game, and gets the window out of the way while it does.
 class Launcher : public QObject {
@@ -17,21 +20,30 @@ class Launcher : public QObject {
 public:
     explicit Launcher(QObject* parent = nullptr);
 
-    bool running() const { return m_process != nullptr; }
+    bool running() const { return m_session != nullptr; }
     void setWindow(QQuickWindow* window);
+    // Who plays the games that have no command of their own. Not owned.
+    void setProvider(const Emulators::Provider* provider) { m_provider = provider; }
+    void setFullscreen(bool on) { m_fullscreen = on; }
 
 public slots:
-    void launch(Game* game);
+    void launch(Game* game, bool ignoreFirmware = false);
 
 signals:
     void runningChanged();
     void errorOccurred(const QString& message, Game* game);
+    // Not started, for a reason the person can do something about here.
+    void needsAttention(const Emulators::LaunchProblem& problem, Game* game);
     void finished(Game* game, int seconds);
 
 private:
+    Emulators::GameSession* customSession(Game* game, QString& error);
+    void begin(Emulators::GameSession* session, Game* game);
     void cleanUp();
 
-    QProcess* m_process = nullptr;
+    const Emulators::Provider* m_provider = nullptr;
+    Emulators::GameSession* m_session = nullptr;
+    bool m_fullscreen = true;
     QPointer<QQuickWindow> m_window;
     QPointer<Game> m_game;
     QElapsedTimer m_clock;

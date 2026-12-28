@@ -1,4 +1,6 @@
 #include "Api.h"
+#include "EmulatorFixture.h"
+#include "Keys.h"
 #include "Catalogue.h"
 #include "Covers.h"
 #include "Library.h"
@@ -14,16 +16,46 @@
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QTemporaryDir>
+#include <QSignalSpy>
 #include <QTest>
+
+// The part of Api the emulator page uses, around a pretend computer.
+class PageApi : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QObject* emulators MEMBER emulators CONSTANT)
+    Q_PROPERTY(QObject* keys MEMBER keys CONSTANT)
+    Q_PROPERTY(QString home MEMBER home CONSTANT)
+public:
+    QObject* emulators = nullptr;
+    QObject* keys = nullptr;
+    QString home;
+};
 
 class UiTests : public QObject {
     Q_OBJECT
 
 private slots:
+    void initTestCase();
     void shelfNavigation();
     void legacyCoverBackend();
     void recentlyAddedSort();
+    void emulatorManagerStates();
+    void missingEmulatorPrompt();
+
+private:
+    QTemporaryDir m_home;
 };
+
+// The interface looks for emulators as soon as it starts. Give it an
+// empty computer rather than the one the tests run on.
+void UiTests::initTestCase()
+{
+    QVERIFY(m_home.isValid());
+    qputenv("HOME", QFile::encodeName(m_home.path()));
+    qputenv("XDG_CONFIG_HOME", QFile::encodeName(m_home.filePath("config")));
+    qputenv("XDG_DATA_HOME", QFile::encodeName(m_home.filePath("data")));
+    qputenv("PATH", QFile::encodeName(m_home.filePath("bin")));
+}
 
 static bool hasCover(QQuickItem* item, const QString& path)
 {
@@ -299,6 +331,160 @@ void UiTests::recentlyAddedSort()
             QVERIFY(!gridModel->sortAscending());
         }
     }
+}
+
+void UiTests::emulatorManagerStates()
+{
+    // Arch with a package manager that fails, and a stalled download.
+    Fixture::Machine machine;
+    QVERIFY(machine.addPacman());
+    QVERIFY(machine.program("PPSSPPSDL"));
+    QVERIFY(machine.program("dolphin-emu"));
+    QVERIFY(Fixture::write(machine.path("fail"), "x"));
+    Fixture::Network network;
+    network.answers["https://archlinux.org/packages/search/json/"] = {
+        R"({"results":[{"repo":"extra","epoch":0,"pkgver":"2.0","pkgrel":"1"}]})" };
+    network.release("nesdev-org/MesenCE", "2.2.1", "2026-01-01T00:00:00Z", "Mesen_2.2.1_Linux_x64.zip",
+                    QByteArray(1000, 'x'));
+    auto& file = network.answers["https://github.com/nesdev-org/MesenCE/releases/download/2.2.1/Mesen_2.2.1_Linux_x64.zip"];
+    file.body.truncate(500);
+    file.stall = true;
+
+    Emulators::Manager manager(machine.host, machine.path("emulators.json"), nullptr, &network);
+    manager.setRequired({ "mesen" });
+    Keys keys(machine.path("keys.json"));
+    PageApi api;
+    api.emulators = &manager;
+    api.keys = &keys;
+    api.home = machine.host.home;
+
+    QQmlApplicationEngine engine;
+    QStringList errors;
+    connect(&engine, &QQmlEngine::warnings, this, [&errors](const QList<QQmlError>& warnings) {
+        for (const QQmlError& warning : warnings)
+            errors.append(warning.toString());
+    });
+    engine.rootContext()->setContextProperty("api", &api);
+    engine.loadData(R"(
+        import QtQuick
+        Window {
+            width: 1280; height: 1400; visible: true
+            EmulatorsPage { objectName: "page"; anchors.fill: parent; focus: true }
+        }
+    )", QUrl::fromLocalFile(QStringLiteral(RETRO_TEST_QML_DIR "/ui/EmulatorsTest.qml")));
+    QVERIFY2(!engine.rootObjects().isEmpty(), qPrintable(errors.join('\n')));
+    auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+    QVERIFY(window && QTest::qWaitForWindowActive(window));
+    QQuickItem* page = window->contentItem();
+    const auto shows = [page](const char* text) { return visibleText(page, QString::fromUtf8(text)) != nullptr; };
+
+    QTRY_VERIFY(shows("Not installed"));
+    QVERIFY(shows("Installed"));
+    QVERIFY(shows("Install 1 your library needs"));
+    QVERIFY(shows("2 of 18 installed  ·  1 needed by your library"));
+
+    manager.refresh();
+    QTRY_COMPARE(manager.emulator("ppsspp")->source(), QString("Arch package"));
+    manager.checkForUpdates();
+    QTRY_VERIFY(shows("Update available"));
+
+    // The keyboard reaches the details, and Install starts there.
+    QTest::keyClick(window, Qt::Key_Right);
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(shows("Downloading"));
+    QTRY_COMPARE(manager.emulator("mesen")->progress(), 0.5);
+    QTRY_VERIFY(visibleText(page, manager.emulator("mesen")->detail()));
+    QVERIFY(shows("Cancel"));
+
+    // A package needs permission, so it is confirmed before it queues.
+    QVERIFY(QMetaObject::invokeMethod(window->findChild<QQuickItem*>("page"), "act",
+                                      Q_ARG(QVariant, "install"), Q_ARG(QVariant, "mgba"), Q_ARG(QVariant, "")));
+    QTRY_VERIFY(shows("Install mGBA?"));
+    QCOMPARE(manager.emulator("mgba")->status(), QString("missing"));
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!shows("Install mGBA?"));
+    QCOMPARE(manager.emulator("mgba")->status(), QString("missing"));
+    QVERIFY(QMetaObject::invokeMethod(window->findChild<QQuickItem*>("page"), "act",
+                                      Q_ARG(QVariant, "install"), Q_ARG(QVariant, "mgba"), Q_ARG(QVariant, "")));
+    QTRY_VERIFY(shows("Install mGBA?"));
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(shows("Queued"));
+
+    // Cancelling the download lets the queue go on, into the failure.
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(shows("Failed"));
+    QCOMPARE(manager.emulator("mesen")->status(), QString("missing"));
+    QCOMPARE(manager.emulator("mgba")->status(), QString("failed"));
+    QTRY_VERIFY(!manager.busy());
+
+    QSignalSpy closed(window->findChild<QQuickItem*>("page"), SIGNAL(closed()));
+    QTest::keyClick(window, Qt::Key_Escape);
+    QCOMPARE(closed.count(), 0);
+    QTest::keyClick(window, Qt::Key_Escape);
+    QCOMPARE(closed.count(), 1);
+    QVERIFY2(errors.isEmpty(), qPrintable(errors.join('\n')));
+}
+
+void UiTests::missingEmulatorPrompt()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    QVERIFY(Fixture::write(dir.filePath("Paper Comet.gba"), "synthetic"));
+    // The console decides the emulator, so an export's reason for not
+    // starting the game no longer applies.
+    QVERIFY(Fixture::write(dir.filePath("library.json"), R"json({
+        "collections": [{"shortname": "gba", "name": "Game Boy Advance", "count": 1}],
+        "games": [{"id": "one", "title": "Paper Comet", "collection": "gba", "file": "Paper Comet.gba",
+                   "launch": "false", "blocked": "not found on PATH"}]
+    })json"));
+    Api api(dir.filePath("library.json"), dir.filePath("config"), {}, false);
+    registerRetroTypes();
+    QStringList errors;
+    QQmlApplicationEngine engine;
+    connect(&engine, &QQmlEngine::warnings, this, [&errors](const QList<QQmlError>& warnings) {
+        for (const QQmlError& warning : warnings)
+            errors.append(warning.toString());
+    });
+    engine.rootContext()->setContextProperty("api", &api);
+    engine.rootContext()->setContextProperty("screenshotPath", QString());
+    engine.load(QUrl::fromLocalFile(QStringLiteral(RETRO_TEST_QML_DIR "/Main.qml")));
+    QVERIFY(!engine.rootObjects().isEmpty());
+    auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+    QVERIFY(window && QTest::qWaitForWindowActive(window));
+    auto* shell = window->contentItem()->childItems().value(0);
+    Game* game = api.library()->byId("one");
+    QVERIFY(game && game->playable());
+
+    QSignalSpy finished(&api, &Api::gameFinished);
+    game->launch();
+    QTRY_VERIFY(visibleText(shell, "mGBA plays Paper Comet"));
+    QCOMPARE(finished.count(), 0);
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!visibleText(shell, "mGBA plays Paper Comet"));
+
+    // Once it is there the prompt offers the game, and Retro comes back
+    // after it.
+    game->launch();
+    QTRY_VERIFY(visibleText(shell, "mGBA plays Paper Comet"));
+    const QString log = m_home.filePath("played");
+    QVERIFY(Fixture::write(m_home.filePath("bin/mgba-qt"),
+                           "#!/bin/sh\necho \"$@\" > '" + QFile::encodeName(log) + "'\n", true));
+    api.emulators()->refresh();
+    QTRY_VERIFY(visibleText(shell, "mGBA is installed"));
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE(finished.count(), 1);
+    QCOMPARE(Fixture::read(log), "-f " + QFile::encodeName(game->file()) + "\n");
+    QTRY_VERIFY(window->isVisible());
+    QVERIFY(!visibleText(shell, "mGBA is installed"));
+
+    // The page opens from Home.
+    QTest::keyClick(window, Qt::Key_Down);
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE(shell->property("page").toString(), QString("emulators"));
+    QTRY_VERIFY(visibleText(shell, "1 of 18 installed"));
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(shell->property("page").toString().isEmpty());
+    QVERIFY2(errors.isEmpty(), qPrintable(errors.join('\n')));
 }
 
 QTEST_MAIN(UiTests)

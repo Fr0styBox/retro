@@ -1,6 +1,7 @@
 #include "Check.h"
 #include "Launcher.h"
 #include "Scanner.h"
+#include "emulators/Installation.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -46,6 +47,7 @@ int checkLibrary(const QString& configPath, QTextStream& out)
     }
 
     static const QRegularExpression placeholder(QStringLiteral("\\{file\\.[a-z]+\\}"));
+    const Emulators::Host host = Emulators::Host::current();
     int problems = 0, warnings = 0;
     for (const QJsonValue& value : collections) {
         const QJsonObject system = value.toObject();
@@ -64,6 +66,15 @@ int checkLibrary(const QString& configPath, QTextStream& out)
             row(out, QStringLiteral("Covers"), QStringLiteral("%1 of %2 found automatically").arg(covers).arg(count));
         }
 
+        const Emulators::Definition* managed = Emulators::definition(system.value("emulator").toString());
+        if (managed) {
+            const Emulators::Installation installation = Emulators::locate(*managed, host);
+            row(out, QStringLiteral("Emulator"), installation
+                ? QStringLiteral("%1 (%2)").arg(managed->name, installation.program)
+                : QStringLiteral("%1 — not installed; Retro can install it").arg(managed->name));
+            out << '\n';
+            continue;
+        }
         if (program.isEmpty()) {
             row(out, QStringLiteral("Emulator"), QStringLiteral("none — games can be browsed but not played"));
             out << '\n';

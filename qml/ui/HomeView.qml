@@ -73,6 +73,7 @@ Flickable {
     signal randomRequested()
     signal collectionsRequested()
     signal missingRequested()
+    signal emulatorsRequested()
 
     contentWidth: width
     contentHeight: column.height + 24 * scale_
@@ -101,10 +102,13 @@ Flickable {
             id: links
             width: parent.width
             spacing: 16 * root.scale_
-            visible: api.catalogue.loaded
-            readonly property int navCount: visible ? 2 : 0
+            readonly property bool catalogued: api.catalogue.loaded
+            readonly property int navCount: catalogued ? 3 : 1
+            readonly property real cardWidth: catalogued ? (width - 2 * spacing) / 3 : width
             function open(index) {
-                if (index === 0)
+                if (index === navCount - 1)
+                    root.emulatorsRequested()
+                else if (index === 0)
                     root.collectionsRequested()
                 else
                     root.missingRequested()
@@ -112,7 +116,8 @@ Flickable {
 
             HomeCard {
                 selected: root.activeFocus && root.selectedRow === 0 && root.selectedColumn === 0
-                width: (parent.width - 16 * root.scale_) / 2
+                visible: links.catalogued
+                width: links.cardWidth
                 scale_: root.scale_
                 title: "Collections"
                 detail: api.catalogue.franchises.count + " series  ·  "
@@ -128,7 +133,8 @@ Flickable {
 
             HomeCard {
                 selected: root.activeFocus && root.selectedRow === 0 && root.selectedColumn === 1
-                width: (parent.width - 16 * root.scale_) / 2
+                visible: links.catalogued
+                width: links.cardWidth
                 scale_: root.scale_
                 title: "Missing Games"
                 detail: api.catalogue.totalWishlisted > 0
@@ -139,6 +145,25 @@ Flickable {
                 figure: String(api.catalogue.totalMissing)
                 figureLabel: "MISSING"
                 onActivated: root.missingRequested()
+            }
+
+            HomeCard {
+                readonly property var manager: api.emulators
+                selected: root.activeFocus && root.selectedRow === 0
+                          && root.selectedColumn === links.navCount - 1
+                width: links.cardWidth
+                scale_: root.scale_
+                title: "Emulators"
+                detail: manager.busy ? "Working on it"
+                      : manager.requiredMissingCount > 0 ? "Some are missing"
+                      : manager.updateCount > 0 ? "Updates are available"
+                      : "What plays your games"
+                glyph: "▷"
+                tint: T.color.good
+                figure: String(manager.requiredMissingCount || manager.updateCount || manager.installedCount)
+                figureLabel: manager.requiredMissingCount > 0 ? "NEEDED"
+                           : manager.updateCount > 0 ? "UPDATES" : "INSTALLED"
+                onActivated: root.emulatorsRequested()
             }
         }
 

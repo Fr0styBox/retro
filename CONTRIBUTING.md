@@ -41,6 +41,7 @@ You can also try the bundled two-console sample with `build/retro --config examp
 | Area | Starting point | Test |
 | --- | --- | --- |
 | Scanning, titles, artwork discovery, imports and launch arguments | `src/Scanner.cpp`, `src/Titles.cpp`, `src/Library.cpp`, `src/Launcher.cpp`, `src/Check.cpp` | `library_tests` |
+| Emulators, installation and updates ([overview](docs/EMULATORS.md#for-contributors)) | `src/emulators/`, `qml/ui/EmulatorsPage.qml` | `emulator_tests`, `ui_tests` |
 | Progress, collections and artwork | `src/Api.cpp`, `src/Catalogue.cpp`, `src/Covers.cpp`, `src/IiDB.cpp` | `metadata_tests` |
 | Navigation and controller input | `qml/Shell.qml`, `qml/ui/`, `src/Gamepad.cpp` | `ui_tests`, `gamepad_tests` |
 | Installed files and startup | `CMakeLists.txt`, `tests/installed_smoke.py` | `installed_smoke` |

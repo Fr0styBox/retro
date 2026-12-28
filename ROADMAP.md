@@ -10,7 +10,11 @@ Retro 1.0 focuses on reliable local libraries and launching games on Linux x86-6
 ## Next · Make setup editable in the app
 
 - Add and edit consoles from inside Retro, using the same checks as `retro --check`.
-- Offer emulator presets for common standalone emulators and RetroArch cores.
+- Raise the emulators that only [start](docs/EMULATORS.md#what-has-been-tested) to tested, with firmware and games their testers own.
+
+## Later · Play inside Retro
+
+- Add a native Libretro provider beside the standalone one. The [provider boundary](docs/EMULATORS.md#for-contributors) is in place; no core support exists yet.
 
 ## Before expanding platform support
 

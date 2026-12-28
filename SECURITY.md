@@ -16,4 +16,12 @@ Native library settings select local executables and arguments. Keep that file u
 
 Retro reads the configured ROM directories and artwork folders, and writes progress and cover selections under its XDG configuration directory. Emulators manage their own save locations. The iiDB cover picker sends your search queries and image requests to iiDB when you use it. The API key stays in memory for the current Retro session.
 
+### Emulators
+
+Retro never runs as root. Package installs and removals go through `pkexec` after you confirm them, with package names that are fixed in Retro’s source. Official releases are downloaded over HTTPS and must match the SHA-256 that GitHub publishes for the file. That detects a damaged or replaced download, not a compromised project account. AUR packages run build scripts from other users, and Retro says so before using them. Installed emulators run with your account permissions.
+
+A game is passed to an emulator as one argument, never through a shell. A Pegasus export can select a managed emulator only through its console ID. Its own launch commands stay disabled without `--trust-legacy-launch`.
+
+Update checks contact archlinux.org, aur.archlinux.org, flathub.org and api.github.com, at most once a day unless you ask. They contain package names only. You can turn them off.
+
 External artwork previews and imports are limited to supported raster formats. Retro uses the distribution's Qt and SDL libraries. Apply security updates through your package manager. [Debian Qt Base security tracker](https://security-tracker.debian.org/tracker/source-package/qt6-base) · [Debian Qt SVG security tracker](https://security-tracker.debian.org/tracker/source-package/qt6-svg)

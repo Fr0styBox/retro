@@ -4,6 +4,7 @@
 #include <QJsonObject>
 #include <QObject>
 #include <QString>
+#include <memory>
 
 class Library;
 class Launcher;
@@ -15,6 +16,7 @@ class Gamepad;
 class Catalogue;
 class Game;
 class QQuickWindow;
+namespace Emulators { class Manager; class Provider; }
 Q_MOC_INCLUDE("Game.h")
 
 // What the interface sees. One object, deliberately small: the whole
@@ -29,6 +31,7 @@ class Api : public QObject {
     Q_PROPERTY(QObject* iidb READ iidbObject CONSTANT)
     Q_PROPERTY(QObject* pad READ padObject CONSTANT)
     Q_PROPERTY(QObject* catalogue READ catalogueObject CONSTANT)
+    Q_PROPERTY(QObject* emulators READ emulatorsObject CONSTANT)
     Q_PROPERTY(QString home READ home NOTIFY libraryChanged)
     Q_PROPERTY(QString error READ error NOTIFY libraryChanged)
     Q_PROPERTY(bool refreshing READ refreshing NOTIFY refreshingChanged)
@@ -41,6 +44,7 @@ class Api : public QObject {
 public:
     Api(const QString& libraryPath, const QString& configDir,
         const QString& nativeConfigPath, bool allowLegacyLaunch, QObject* parent = nullptr);
+    ~Api() override;
 
     QObject* allGamesObject() const;
     QObject* collectionsObject() const;
@@ -50,6 +54,7 @@ public:
     QObject* iidbObject() const;
     QObject* padObject() const;
     QObject* catalogueObject() const;
+    QObject* emulatorsObject() const;
 
     QString home() const;
     QString error() const;
@@ -58,18 +63,25 @@ public:
     qint64 playTimeTotal() const;
 
     Library* library() const { return m_library; }
+    Emulators::Manager* emulators() const { return m_emulators; }
     void setWindow(QQuickWindow* window);
     void saveState();
 
     // Rescan configured folders or re-read the selected export.
     Q_INVOKABLE void refreshLibrary();
     Q_INVOKABLE bool reload();
+    // Play without the firmware the emulator says it needs. Only the
+    // person playing can know it is there after all.
+    Q_INVOKABLE void launchAnyway(Game* game);
 
 signals:
     void libraryChanged();
     void refreshingChanged();
     void statsChanged();
     void launchFailed(const QString& message, Game* game);
+    // The game can be played once its emulator is "missing" no more, or
+    // has the "firmware" it needs.
+    void launchNeeds(const QString& what, const QString& emulator, const QString& message, Game* game);
     void gameFinished(Game* game, int seconds);
     void notice(const QString& text);
 
@@ -81,7 +93,8 @@ private:
     };
 
     void wireGames();
-    void launchGame(Game* game);
+    void launchGame(Game* game, bool ignoreFirmware = false);
+    void assignEmulators();
     void loadState();
     void updateGameState(Game* game, const QJsonObject& fields);
     bool canReload();
@@ -95,6 +108,8 @@ private:
     IiDB* m_iidb = nullptr;
     Gamepad* m_gamepad = nullptr;
     Catalogue* m_catalogue = nullptr;
+    Emulators::Manager* m_emulators = nullptr;
+    std::unique_ptr<Emulators::Provider> m_provider;
     QString m_statePath;
     QString m_cataloguePath;
     QJsonObject m_pendingState;

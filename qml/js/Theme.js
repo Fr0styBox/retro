@@ -50,6 +50,7 @@ var color = {
 
     gold:       "#f0c468",
     good:       "#6fcf97",   // completed
+    bad:        "#e88a82",   // something failed and needs a look
     shadow:     "#000000",
 
     bg:         "#0a0b0d",

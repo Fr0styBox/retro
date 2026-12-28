@@ -4,6 +4,7 @@
 #include "Collection.h"
 #include "Launcher.h"
 #include "Scanner.h"
+#include "emulators/Registry.h"
 
 #include <QDir>
 #include <QFile>
@@ -167,7 +168,7 @@ LoadResult readLibrary(const QString& path, bool native)
     return result;
 }
 
-QStringList launchCommand(QJsonObject& game, bool native, bool allowLegacyLaunch)
+QStringList customCommand(QJsonObject& game, bool native, bool allowLegacyLaunch)
 {
     if (!game.value("blocked").toString().isEmpty())
         return {};
@@ -204,6 +205,24 @@ QStringList launchCommand(QJsonObject& game, bool native, bool allowLegacyLaunch
         game.insert("blocked", QStringLiteral("The imported launch command is invalid."));
         return {};
     }
+    return command;
+}
+
+// A command of its own comes first. Without one, a game on a console
+// Retro manages an emulator for is played there. That needs nothing from
+// the file but the console and the ROM, so it is also safe for an export
+// whose commands are not trusted.
+QStringList launchCommand(QJsonObject& game, bool native, bool allowLegacyLaunch)
+{
+    const QStringList command = customCommand(game, native, allowLegacyLaunch);
+    QString emulator;
+    if (command.isEmpty() && !game.value("file").toString().isEmpty()) {
+        const auto* console = Emulators::console(game.value("collection").toString());
+        emulator = native ? game.value("emulator").toString() : console ? console->emulator : QString();
+    }
+    game.insert("emulator", emulator);
+    if (!emulator.isEmpty())
+        game.remove("blocked");
     return command;
 }
 
@@ -247,6 +266,7 @@ void GameListModel::setGames(const QList<Game*>& games)
         connect(game, &Game::favoriteChanged, this, notify);
         connect(game, &Game::completedChanged, this, notify);
         connect(game, &Game::statsChanged, this, notify);
+        connect(game, &Game::blockedChanged, this, notify);
     }
     endResetModel();
     emit countChanged();

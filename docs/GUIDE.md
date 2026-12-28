@@ -1,6 +1,6 @@
 # Retro user guide
 
-[Installation](INSTALL.md) · [Controls](#controls) · [Pegasus imports](#existing-pegasus-libraries) · [Collections and covers](#collections-and-covers) · [Troubleshooting](#troubleshooting)
+[Installation](INSTALL.md) · [Emulators](EMULATORS.md) · [Controls](#controls) · [Pegasus imports](#existing-pegasus-libraries) · [Collections and covers](#collections-and-covers) · [Troubleshooting](#troubleshooting)
 
 ## Library setup
 
@@ -16,13 +16,32 @@ For a source checkout, copy [examples/library.json](../examples/library.json) in
 
 1. Set `directory` to your ROM folder. Relative paths start at the configuration file’s directory.
 2. Set `extensions` to the file types your emulator accepts. For multi-file games, list only the entry file type. Your emulator handles archives.
-3. Set `emulator.program` to an executable on `PATH` or an absolute path. Put each option in a separate `arguments` string. Retro replaces `{file.path}` with the selected game’s full path. If you use the RetroArch example, replace the sample core path too. Omit `emulator` to browse without launching games.
-4. Run `retro --check`. It lists each console’s folder, game count and covers found, and reports an emulator or core path that does not exist.
+3. Set `id` to one of the [console IDs Retro knows](EMULATORS.md#consoles-and-sources), and Retro installs and starts the emulator for it. For anything else, [choose an emulator](#choosing-an-emulator).
+4. Run `retro --check`. It lists each console’s folder, game count, covers found and emulator, and reports a custom emulator or core path that does not exist.
 5. Start `./bin/retro` from the archive or `retro` after a source installation. Select **Refresh library** or press **F5** after adding games or editing the configuration.
 
 Retro scans subdirectories and skips symlinks. Each matching file becomes a game. Keep the system ID and relative ROM path stable when moving a library to preserve progress.
 
 To try Retro before configuring anything, open the bundled two-console sample with `retro --config share/doc/Retro/examples/sample/library.json`. It contains placeholder files and needs no emulator.
+
+### Choosing an emulator
+
+Add `emulator` to a console to change what plays it:
+
+| Value | Effect |
+| --- | --- |
+| Left out | The emulator Retro manages for this console ID |
+| `{"id": "mgba"}` | An emulator Retro manages, for a console with an ID of your own |
+| `{"program": "my-emulator", "arguments": ["--fullscreen", "{file.path}"]}` | Your own command |
+| `null` | Browse without playing |
+
+For your own command, set `program` to an executable on `PATH` or an absolute path, and put each option in a separate `arguments` string. Retro replaces `{file.path}` with the selected game’s full path. Existing configurations with a `program` keep working unchanged.
+
+### Moving from RetroArch
+
+A command of your own always comes first, so a console set up with RetroArch stays with it. To switch, remove `emulator` from that console. For a Pegasus export, open it without `--trust-legacy-launch`.
+
+RetroArch keeps its saves and save states in its own folders, and standalone emulators do not look there. Save states cannot be moved. Copy in-game saves to the [emulator’s save folder](EMULATORS.md#where-files-live) before you continue a game, and keep the originals.
 
 ### Titles and versions
 
@@ -80,7 +99,7 @@ Use `./bin/retro` in place of `retro` when running from the extracted archive.
 
 Open a trusted Pegasus JSON export with `retro --library /path/to/library.json`. If the native configuration is absent, Retro checks `${XDG_DATA_HOME:-$HOME/.local/share}/pegasus-launcher/library.json`. The source export is read-only. Regenerate it with your existing tools and click **Refresh library** to read the new file.
 
-Legacy launches are disabled by default. Enable them for an export you created and inspected with `retro --library /path/to/library.json --trust-legacy-launch`. Retro reads a quoted executable and arguments, then launches the program with your user permissions. Shell operators, variable expansion and pipelines are unsupported. Use native configuration or a trusted wrapper script for complex emulator setups. Keep imported game IDs stable to retain your history. Folder scanning uses its own IDs, so progress from the export stays with the legacy entries.
+Games on a [console Retro knows](EMULATORS.md#consoles-and-sources) start in the emulator Retro manages for it. Launch commands in the export stay disabled by default. Enable them for an export you created and inspected with `retro --library /path/to/library.json --trust-legacy-launch`. Retro reads a quoted executable and arguments, then launches the program with your user permissions. Shell operators, variable expansion and pipelines are unsupported. Use native configuration or a trusted wrapper script for complex emulator setups. Keep imported game IDs stable to retain your history. Folder scanning uses its own IDs, so progress from the export stays with the legacy entries.
 
 ## Collections and covers
 
@@ -121,9 +140,10 @@ Back up `${XDG_CONFIG_HOME:-$HOME/.config}/retro/retro/` for progress, preferenc
 | Symptom | What to check |
 | --- | --- |
 | Covers are black after a source update | Check the desktop entry’s executable with `--version`. Rebuild and reinstall the same checkout so Retro uses its matching embedded interface. Restart the app. Keep the existing artwork and configuration folders. |
-| An imported game is blocked | Check its details. Use the explicit trusted export command above only for a reviewed file. For missing emulators, cores or firmware, fix the external setup and regenerate the export before refreshing. |
+| An imported game is blocked | Its console has no managed emulator, or its file type has to be converted or installed first. Start it to see the reason. Use the explicit trusted export command above only for a reviewed file. |
+| An emulator fails to install | Open **Emulators** and select it to read the reason, then **Retry**. See [sources and limits](EMULATORS.md#install-and-update). |
 | The shelf is empty | Run `retro --check`. Check the configuration path in Home, the folder permissions and the allowed extensions. Use **Refresh library** after correcting them. |
-| A game fails to launch | Run `retro --check`, then run the emulator with the same arguments in a terminal. Check the executable path, core path, file permissions and emulator-specific BIOS setup. |
+| A game fails to launch | Open the emulator from **Emulators** to finish its first setup. For your own command, run `retro --check`, then run the emulator with the same arguments in a terminal. Check the executable path, core path, file permissions and emulator-specific BIOS setup. |
 | Covers are not found | Compare the image name with the game’s file name. `retro --check` shows how many covers each console found. Refresh after adding images. |
 | `--launch` reports several games | Two releases share the title. Use the file name, such as `retro --launch "Tetris (USA)"`, or one of the listed IDs. |
 | Retro reports a missing Qt module | Install the matching Qt Quick, Qt 5 Compatibility and FolderListModel packages. Use a consistent Qt installation across those modules. |

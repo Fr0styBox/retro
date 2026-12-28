@@ -1,0 +1,142 @@
+# Emulators
+
+[Install and update](#install-and-update) · [Firmware](#firmware) · [Launching](#launching) · [What has been tested](#what-has-been-tested) · [Where files live](#where-files-live) · [For contributors](#for-contributors)
+
+Retro installs, updates and starts one standalone emulator per console. Open **Emulators** on Home. You can still [use your own command](GUIDE.md#library-setup) for any console.
+
+## Consoles and sources
+
+Retro uses the first source that works on your computer. You can pick another in the emulator's details.
+
+| Console (ID) | Emulator | Sources, in order |
+| --- | --- | --- |
+| NES (`nes`) | Mesen | Official release, AUR |
+| Game Boy (`gb`), Game Boy Color (`gbc`) | SameBoy | Flathub, AUR |
+| Super Nintendo (`snes`) | Snes9x | Arch package, Flathub |
+| PlayStation (`ps1`) | DuckStation | Official release, Flathub, AUR |
+| Nintendo 64 (`n64`) | Rosalie's Mupen GUI | Official release, Flathub, AUR |
+| PlayStation 2 (`ps2`) | PCSX2 | Official release, Flathub, AUR |
+| Game Boy Advance (`gba`) | mGBA | Arch package, official release, Flathub |
+| GameCube (`gamecube`), Wii (`wii`) | Dolphin | Arch package, Flathub |
+| Xbox (`xbox`) | xemu | Official release, Flathub, AUR |
+| Nintendo DS (`nds`) | melonDS | Official release, Flathub, AUR |
+| PSP (`psp`) | PPSSPP | Arch package, official release, Flathub |
+| Xbox 360 (`xbox360`) | Xenia Canary | Official release, AUR |
+| PlayStation 3 (`ps3`) | RPCS3 | Official release, Flathub, AUR |
+| Nintendo 3DS (`n3ds`) | Azahar | Official release, Flathub, AUR |
+| PlayStation Vita (`psvita`) | Vita3K | Official release, AUR |
+| Wii U (`wiiu`) | Cemu | Official release, Flathub, AUR |
+| PlayStation 4 (`ps4`) | shadPS4 | Official release, Flathub, AUR |
+| Switch (`switch`) | Eden | Flathub, AUR |
+
+Common alternative IDs such as `psx`, `gc` and `3ds` also work. None of these emulators needs Wine.
+
+Installation works on Linux x86-64. Arch packages and the AUR need Arch Linux or a distribution based on it, but not SteamOS, whose system partition is replaced on updates. On other systems the page lists every emulator as unsupported. Emulators you installed yourself are still found and used.
+
+## Install and update
+
+| Source | What Retro does |
+| --- | --- |
+| Arch package | Runs `pacman -S` through `pkexec`, so your system asks for permission. Several packages share one request. |
+| Official release | Downloads from the project's GitHub releases over HTTPS and compares the file with the SHA-256 GitHub publishes. A release without a checksum is refused. The emulator goes into `~/.local/share/retro/retro/emulators`. |
+| Flathub | Installs for your user account only. The first one also downloads a shared runtime. |
+| AUR | Runs `paru` or `yay`. AUR packages are build scripts written by other users and are built without being shown to you first, so Retro only uses the AUR when you choose it or nothing else works. |
+
+Retro itself never runs as root. It asks before anything that needs administrator rights, installs several emulators or removes one.
+
+- **Cancel** stops a download and deletes the unfinished file. A running pacman transaction cannot be cancelled, and if you quit Retro it finishes first.
+- **Retry** repeats a failed change. A failed update leaves the previous version in place.
+- **Updates** use the source the emulator came from. Retro refuses to update or remove an emulator that is running.
+- **Arch packages** are updated with your system. Arch does not support updating a single package, so Retro shows the new version and leaves `sudo pacman -Syu` to you.
+- **AUR packages ending in `-git`** cannot be checked for updates.
+- **Installed outside Retro** means no package manager owns the program. Retro starts it and never changes it.
+
+Retro looks for updates once a day while it starts, only for installed emulators. Turn this off with **Check daily**. It asks archlinux.org, aur.archlinux.org, flathub.org or api.github.com for package names, and sends nothing about your library. GitHub allows 60 anonymous requests an hour. After that, Retro asks you to try again later.
+
+**Uninstall** keeps saves, save states, settings, controller profiles and firmware. Files an emulator wrote beside its own program are kept too.
+
+## Firmware
+
+Some emulators need files from your own console. Retro does not download firmware, BIOS images or keys, and does not link to them. Select an item under **Firmware** in the emulator's details to import a file you have.
+
+| Emulator | Needs | Import |
+| --- | --- | --- |
+| DuckStation | PlayStation BIOS | Copied by Retro |
+| PCSX2 | PlayStation 2 BIOS | Copied by Retro |
+| xemu | MCPX boot ROM, flash ROM, hard disk image | Chosen in xemu |
+| RPCS3 | System software (`PS3UPDAT.PUP`) | Installed by RPCS3 |
+| Vita3K | System software (`PSVUPDAT.PUP`) | Installed by Vita3K |
+| Eden | `prod.keys` | Copied by Retro |
+| Cemu | `keys.txt`, only for encrypted disc images | Copied by Retro |
+| shadPS4 | System modules, for some games | Placed by you |
+
+An import never replaces an existing file. Retro checks that files are there and, for BIOS images, their size. It cannot tell whether they are genuine.
+
+## Launching
+
+Retro starts the emulator with the game and hides its own window until the emulator closes. **Play fullscreen** applies to every emulator except Snes9x, which has no such option.
+
+If the emulator is missing, Retro offers to install it and then to start the game. If firmware is missing, you can import it or play anyway.
+
+Several emulators show their own setup or welcome window the first time. Finish it once and later launches go straight to the game.
+
+Files that have to be installed inside an emulator first, such as CIA, and PS3 or Vita PKG files, are marked on the shelf with what to do. Installed PS3, PS4 and Vita games are all called `eboot.bin`, so Retro takes the title from their folder.
+
+## What has been tested
+
+Checked on 28 December 2026 on Arch Linux with an NVIDIA GPU, in an isolated profile under a headless X11 compositor, with small programs written for the test. No commercial games, BIOS images or keys were used, and no controller was connected.
+
+**Plays** means Retro started a test program in the emulator, the emulator ran it, and closing it returned to Retro. **Starts** means the published build started from Retro with these arguments, but no program ran in it.
+
+| Emulator | Version and source | Result |
+| --- | --- | --- |
+| Mesen | 2.2.1, official release | Plays |
+| SameBoy | 1.0.3, Flathub | Plays |
+| Snes9x | 1.63, Flathub | Plays |
+| mGBA | 0.11.0, official release | Plays |
+| Dolphin | 2609, Arch package | Plays (GameCube program; no Wii program tried) |
+| melonDS | 1.1, official release | Plays |
+| PPSSPP | 1.20.4, Arch package | Plays |
+| Azahar | 2127.1.1, official release | Plays |
+| Rosalie's Mupen GUI | 0.9.2, official release | Starts. It opened the test ROM, which draws nothing, so fullscreen is unconfirmed |
+| DuckStation | 2026-12-26, official release | Starts. Stops at its first-run questions |
+| PCSX2 | 2.8.2, official release | Starts. Stops at its setup wizard |
+| xemu | 0.8.141, official release | Starts, with blank files in place of firmware |
+| Xenia Canary | 2026-12-24, official release | Starts. The test file is not a valid game |
+| RPCS3 | 0.0.44-20787, official release | Starts. It reported the test file as invalid |
+| Vita3K | 4806, official release | Starts. Stops at its welcome window |
+| Cemu | 2.6, official release | Starts. Stops at its setup |
+| shadPS4 | 0.22.0, official release | Starts. The test file is not a valid game |
+| Eden | 0.2.1, Flathub | Starts. Asks for keys |
+
+Installing from official releases was run for every emulator that offers one except PPSSPP, and from Flathub for SameBoy, Snes9x and Eden. Installing through pacman and the AUR has only been tested with stand-in programs, because it changes the whole system. Updating and importing firmware have been tested with stand-in files. Checking for updates and uninstalling were also run against the real services and installations.
+
+## Where files live
+
+Each emulator keeps its own files. The details page lists the exact folders for your installation and opens them.
+
+| Files | Location |
+| --- | --- |
+| Emulators from official releases | `~/.local/share/retro/retro/emulators` |
+| Settings and saves of official releases, Arch and AUR packages | The emulator's folder in `~/.config` or `~/.local/share` |
+| Settings and saves of Flathub emulators | `~/.var/app/<application>` |
+| Saves of SameBoy, Snes9x, mGBA and melonDS | Beside each game |
+| Retro's own emulator preferences | `~/.config/retro/retro/emulators.json` |
+
+An emulator from Flathub does not see the settings and saves of one from another source. Move them yourself if you switch.
+
+## For contributors
+
+| File in `src/emulators` | Purpose |
+| --- | --- |
+| `Registry` | Every emulator and console, in one place |
+| `Host` | What the computer offers |
+| `Installation` | Finding emulators, their files and firmware |
+| `Jobs`, `Payload` | Installing, updating and removing |
+| `ReleaseFeed` | Looking up new versions |
+| `Manager` | What the interface uses |
+| `Provider`, `StandaloneProvider`, `ProcessSession` | Checking and starting a game |
+
+`Provider` separates playing a game from how it is played. A native Libretro provider would implement `suits`, `check` and `createSession`, and return a `GameSession` that draws in Retro's window instead of hiding it. The launcher, the library and the interface would not change. No Libretro code is included.
+
+To change an emulator, edit its entry in `Registry.cpp`, add its arguments to `launchArguments` in `tests/emulator_tests.cpp`, and update this page. Check package names, release file names and arguments against the project itself. Raise its evidence level only after starting it from Retro.
