@@ -39,6 +39,7 @@ private slots:
     void shelfNavigation();
     void legacyCoverBackend();
     void coverThumbnails();
+    void staysOpenWhilePlaying();
     void recentlyAddedSort();
     void emulatorManagerStates();
     void missingEmulatorPrompt();
@@ -315,6 +316,75 @@ void UiTests::shelfNavigation()
     QTRY_VERIFY(!shell->property("inDetail").toBool());
 
     QVERIFY2(errors.isEmpty(), qPrintable(errors.join('\n')));
+}
+
+void UiTests::staysOpenWhilePlaying()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const auto write = [](const QString& path, const QByteArray& data) {
+        QFile file(path);
+        return file.open(QIODevice::WriteOnly) && file.write(data) == data.size();
+    };
+    const QString rom = dir.filePath("game.rom");
+    QVERIFY(write(rom, "synthetic ROM"));
+    QVERIFY(write(dir.filePath("library.json"), R"json({
+        "collections": [{"shortname": "demo", "name": "Demo console", "count": 1}],
+        "games": [{"id": "one", "title": "Aster", "collection": "demo", "file": ")json"
+        + rom.toUtf8() + R"json("}]
+    })json"));
+    Api api(dir.filePath("library.json"), dir.filePath("config"), {}, false);
+    // Plays until the file "stop" appears.
+    Game* game = api.library()->byId("one");
+    QVERIFY(game);
+    const QString stop = dir.filePath("stop");
+    game->setLaunchCommand({ "/bin/sh", "-c", "while [ ! -e \"$0\" ]; do /bin/sleep 0.05; done", stop });
+    game->setBlocked({});
+    QVERIFY(game->playable());
+
+    registerRetroTypes();
+    QQmlApplicationEngine engine;
+    addCoverProvider(engine);
+    engine.rootContext()->setContextProperty("api", &api);
+    engine.rootContext()->setContextProperty("screenshotPath", QString());
+    engine.load(QUrl::fromLocalFile(QStringLiteral(RETRO_TEST_QML_DIR "/Main.qml")));
+    QVERIFY(!engine.rootObjects().isEmpty());
+    auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+    QVERIFY(window && QTest::qWaitForWindowActive(window));
+    api.setWindow(window);
+    QSignalSpy notices(&api, &Api::notice);
+    QSignalSpy finished(&api, &Api::gameFinished);
+    QSignalSpy failed(&api, &Api::launchFailed);
+    QSignalSpy quit(&engine, &QQmlEngine::quit);
+
+    game->launch();
+    QTRY_COMPARE(notices.count(), 1);
+    QCOMPARE(notices.last().at(0).toString(), QString("Started Aster"));
+    QVERIFY(api.playing());
+    QVERIFY(window->isVisible());
+    game->launch();
+    QCOMPARE(notices.count(), 2);
+    QVERIFY(notices.last().at(0).toString().contains("Close the game"));
+
+    // The end of a game leaves the window alone.
+    QVERIFY(write(stop, "x"));
+    QTRY_COMPARE(finished.count(), 1);
+    QVERIFY(window->isVisible());
+    QCOMPARE(quit.count(), 0);
+
+    // Closing Retro lets the game finish first.
+    QVERIFY(QFile::remove(stop));
+    game->launch();
+    QTRY_COMPARE(notices.count(), 3);
+    window->close();
+    QTRY_VERIFY(!window->isVisible());
+    QTest::qWait(150);
+    QVERIFY(api.playing());
+    QCOMPARE(quit.count(), 0);
+    QVERIFY(write(stop, "x"));
+    QTRY_COMPARE(quit.count(), 1);
+    QCOMPARE(finished.count(), 2);
+    QCOMPARE(failed.count(), 0);
 }
 
 void UiTests::recentlyAddedSort()

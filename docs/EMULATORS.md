@@ -76,7 +76,7 @@ An import never replaces an existing file. Retro checks that files are there and
 
 ## Launching
 
-Retro starts the emulator with the game and hides its own window until the emulator closes. **Play fullscreen** applies to every emulator except Snes9x, which has no such option.
+Retro starts the emulator with the game and stays open behind it. One game runs at a time, and the controller goes to the emulator until it closes. If you close Retro during a game, it finishes recording your play time in the background and then quits. **Play fullscreen** applies to every emulator except Snes9x, which has no such option.
 
 If the emulator is missing, Retro offers to install it and then to start the game. If firmware is missing, you can import it or play anyway.
 
@@ -171,6 +171,6 @@ An emulator from Flathub does not see the settings and saves of one from another
 | `Manager` | What the interface uses |
 | `Provider`, `StandaloneProvider`, `ProcessSession` | Checking and starting a game |
 
-`Provider` separates playing a game from how it is played. A native Libretro provider would implement `suits`, `check` and `createSession`, and return a `GameSession` that draws in Retro's window instead of hiding it. The launcher, the library and the interface would not change. No Libretro code is included.
+`Provider` separates playing a game from how it is played. A native Libretro provider would implement `suits`, `check` and `createSession`, and return a `GameSession` that draws in Retro's window. The launcher, the library and the interface would not change. No Libretro code is included.
 
 To change an emulator, edit its entry in `Registry.cpp`, add its arguments to `launchArguments` in `tests/emulator_tests.cpp`, and update this page. Check package names, release file names and arguments against the project itself. Raise its evidence level only after starting it from Retro.

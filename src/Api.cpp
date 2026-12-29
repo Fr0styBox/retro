@@ -39,8 +39,6 @@ Api::Api(const QString& libraryPath, const QString& configDir,
         emit launchFailed(msg, g);
     });
     connect(m_launcher, &Launcher::finished, this, [this](Game* g, int seconds) {
-        // The emulator had the pad; take it back.
-        m_gamepad->setActive(true);
         if (g && seconds >= 5) {
             auto& activity = m_pendingSessions[g->id()];
             ++activity.count;
@@ -50,14 +48,16 @@ Api::Api(const QString& libraryPath, const QString& configDir,
         }
         emit gameFinished(g, seconds);
     });
-    connect(m_launcher, &Launcher::errorOccurred, this, [this](const QString&, Game*) {
-        m_gamepad->setActive(true);
-    });
-    // While a game is up the pad is the emulator's, and our window is
-    // hidden anyway — arrows landing here would move a selection
-    // nobody can see, and B would back out of a page nobody is on.
+    // While a game is up the pad is the emulator's. Retro stays open and
+    // may even keep the focus, so without this it would follow along.
     connect(m_launcher, &Launcher::runningChanged, this, [this]() {
         m_gamepad->setActive(!m_launcher->running());
+        emit playingChanged();
+    });
+    // The emulator can open where it is not seen, on another workspace.
+    connect(m_launcher, &Launcher::started, this, [this](Game* game) {
+        if (game)
+            emit notice(QStringLiteral("Started %1").arg(game->title()));
     });
 
     m_launcher->setProvider(m_provider.get());
@@ -144,11 +144,11 @@ QObject* Api::padObject() const { return m_gamepad; }
 QObject* Api::catalogueObject() const { return m_catalogue; }
 QObject* Api::emulatorsObject() const { return m_emulators; }
 QString Api::home() const { return m_library->homePath(); }
+bool Api::playing() const { return m_launcher->running(); }
 QString Api::error() const { return m_library->error(); }
 
 void Api::setWindow(QQuickWindow* window)
 {
-    m_launcher->setWindow(window);
     m_gamepad->setWindow(window);
 }
 
@@ -202,6 +202,10 @@ void Api::launchGame(Game* game, bool ignoreFirmware)
     const auto* emulator = m_emulators->emulator(game->emulator());
     if (emulator && emulator->busy()) {
         emit launchFailed(QStringLiteral("Wait until %1 has been installed or updated").arg(emulator->name()), game);
+        return;
+    }
+    if (m_launcher->running()) {
+        emit notice(QStringLiteral("Close the game you are playing before starting another"));
         return;
     }
     m_launcher->launch(game, ignoreFirmware);

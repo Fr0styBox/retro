@@ -34,6 +34,8 @@ class Api : public QObject {
     Q_PROPERTY(QObject* emulators READ emulatorsObject CONSTANT)
     Q_PROPERTY(QString home READ home NOTIFY libraryChanged)
     Q_PROPERTY(QString error READ error NOTIFY libraryChanged)
+    // A game is running in its emulator.
+    Q_PROPERTY(bool playing READ playing NOTIFY playingChanged)
     Q_PROPERTY(bool refreshing READ refreshing NOTIFY refreshingChanged)
     // Shelf-wide tallies. Summing 117 games in a QML binding would
     // re-run on every unrelated change; these recompute when something
@@ -58,6 +60,7 @@ public:
 
     QString home() const;
     QString error() const;
+    bool playing() const;
     bool refreshing() const { return m_refreshing; }
     int completedCount() const;
     qint64 playTimeTotal() const;
@@ -84,6 +87,7 @@ signals:
     void launchNeeds(const QString& what, const QString& emulator, const QString& message, Game* game);
     void gameFinished(Game* game, int seconds);
     void notice(const QString& text);
+    void playingChanged();
 
 private:
     struct SessionChanges {

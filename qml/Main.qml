@@ -10,6 +10,24 @@ Window {
     title: "Retro"
     color: T.color.ground
 
+    // The emulator is our child and would be killed with us, unsaved
+    // progress and all. Step out of sight and leave when it does.
+    property bool leaving: false
+    onClosing: function(close) {
+        if (api.playing) {
+            close.accepted = false
+            leaving = true
+            hide()
+        }
+    }
+    Connections {
+        target: api
+        function onPlayingChanged() {
+            if (win.leaving && !api.playing)
+                Qt.quit()
+        }
+    }
+
     Shell {
         anchors.fill: parent
         focus: true

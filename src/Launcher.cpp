@@ -6,7 +6,6 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QHash>
-#include <QQuickWindow>
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <limits>
@@ -117,11 +116,6 @@ QString resolveProgram(const QString& name)
 
 Launcher::Launcher(QObject* parent) : QObject(parent) {}
 
-void Launcher::setWindow(QQuickWindow* window)
-{
-    m_window = window;
-}
-
 Emulators::LaunchRequest launchRequest(const Game* game)
 {
     Emulators::LaunchRequest request;
@@ -198,12 +192,9 @@ void Launcher::begin(Emulators::GameSession* session, Game* game)
     m_game = game;
     m_session = session;
 
-    connect(session, &GameSession::started, this, [this, session]() {
+    connect(session, &GameSession::started, this, [this]() {
         m_clock.start();
-        if (m_window && session->hidesRetro()) {
-            m_previousVisibility = m_window->visibility();
-            m_window->hide();
-        }
+        emit started(m_game);
     });
     connect(session, &GameSession::failedToStart, this, [this, session](const QString& reason) {
         const QString message = QStringLiteral("Could not start %1: %2").arg(session->name(), reason);
@@ -239,11 +230,5 @@ void Launcher::cleanUp()
     m_session->deleteLater();
     m_session = nullptr;
     m_game.clear();
-    if (m_window && m_previousVisibility != QWindow::Hidden) {
-        m_window->setVisibility(m_previousVisibility);
-        m_window->raise();
-        m_window->requestActivate();
-    }
-    m_previousVisibility = QWindow::Hidden;
     emit runningChanged();
 }

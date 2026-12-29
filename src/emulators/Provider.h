@@ -43,9 +43,6 @@ public:
     using QObject::QObject;
 
     virtual void start() = 0;
-    // True when something else puts the game on screen, so Retro hides
-    // its window for the duration.
-    virtual bool hidesRetro() const = 0;
     // What to call the emulator in a message.
     virtual QString name() const = 0;
     // What a failing exit status means, when that is known.
