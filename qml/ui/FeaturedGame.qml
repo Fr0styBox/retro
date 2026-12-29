@@ -24,8 +24,6 @@ Item {
     height: hasGame ? (header.height + card.height + 14 * scale_) : 0
     implicitHeight: height
 
-    function coverFor(g) { return covers ? covers.urlFor(g) : "" }
-
     Row {
         id: header
         anchors.top: parent.top
@@ -49,8 +47,8 @@ Item {
         anchors.top: header.bottom
         anchors.topMargin: 9 * root.scale_
         anchors.left: parent.left
-        width: Math.min(parent.width, 430 * root.scale_)
-        height: 150 * root.scale_
+        width: Math.min(parent.width, 460 * root.scale_)
+        height: art.height + 24 * root.scale_
         radius: T.metric.panelRadius * root.scale_
         color: cardMouse.containsMouse ? T.color.surfaceUp : T.color.surface
         border.width: 1
@@ -58,27 +56,15 @@ Item {
         Behavior on color { ColorAnimation { duration: T.anim.fast } }
         Behavior on border.color { ColorAnimation { duration: T.anim.fast } }
 
-        Rectangle {
+        PosterArt {
             id: art
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
             anchors.leftMargin: 12 * root.scale_
-            width: 126 * root.scale_
-            height: 126 * root.scale_
-            radius: T.metric.cardRadius * root.scale_
-            color: T.color.groundDeep
-            clip: true
-
-            Image {
-                anchors.fill: parent
-                source: (root.game && root.game.assets)
-                        ? (root.coverFor(root.game)
-                           || root.game.assets.boxFront
-                           || root.game.assets.logo || "") : ""
-                fillMode: Image.PreserveAspectFit
-                asynchronous: true
-                sourceSize.width: Math.round(parent.width * 2)
-            }
+            width: Math.round(112 * root.scale_)
+            scale_: root.scale_
+            art: root.covers ? root.covers.posterFor(root.game) : ""
+            title: root.game ? root.game.title : ""
 
             Rectangle {
                 anchors.fill: parent

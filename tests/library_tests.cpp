@@ -78,6 +78,7 @@ private slots:
     void cleanTitles_data();
     void cleanTitles();
     void scanFindsArtworkAndVersions();
+    void managedEmulators();
     void checkReportsSetupProblems();
 };
 
@@ -117,8 +118,10 @@ void LibraryTests::scanRelativeDirectories()
     QCOMPARE(scanned->file(), game);
     QCOMPARE(scanned->title(), QStringLiteral("Paper Comet #1"));
     QVERIFY(scanned->added().isValid());
-    QVERIFY(!scanned->playable());
-    QVERIFY(scanned->blocked().contains("emulator"));
+    // Without a command of its own, the console's emulator plays it.
+    QVERIFY(scanned->playable());
+    QVERIFY(scanned->launchCommand().isEmpty());
+    QCOMPARE(scanned->emulator(), QStringLiteral("mesen"));
     const QString id = scanned->id();
 
     // An unavailable disk or a mistaken edit should keep the previous shelf.
@@ -253,8 +256,10 @@ void LibraryTests::readLegacyMetadataWithoutRunningItsCommand()
     QCOMPARE(imported->releaseYear(), 1989);
     QCOMPARE(imported->players(), 1);
     QCOMPARE(imported->timeToBeat(), 0);
-    QVERIFY(!imported->playable());
+    // The export's command stays unused, and only the console decides
+    // which emulator opens the ROM.
     QVERIFY(imported->launchCommand().isEmpty());
+    QCOMPARE(imported->emulator(), QStringLiteral("mesen"));
     const QVariantMap assets = imported->assets();
     QCOMPARE(QUrl(assets.value("boxFront").toString()).toLocalFile(), temp.filePath("images/Cover #1.png"));
     QVERIFY(assets.value("autoCover").toString().isEmpty());
@@ -516,6 +521,55 @@ void LibraryTests::scanFindsArtworkAndVersions()
     QCOMPARE(byFile.value("Comet (USA).nes")->id(), id);
 }
 
+void LibraryTests::managedEmulators()
+{
+    QTemporaryDir temp;
+    QVERIFY(temp.isValid());
+    const QDir root(temp.path());
+    QVERIFY(root.mkpath("roms/Lantern (USA)/PS3_GAME/USRDIR"));
+    QVERIFY(writeFile(root.filePath("roms/Comet.nes"), "synthetic"));
+    QVERIFY(writeFile(root.filePath("roms/Lantern (USA)/PS3_GAME/USRDIR/EBOOT.BIN"), "synthetic"));
+    const QString config = root.filePath("library.json");
+    Library library;
+    const auto only = [&](const QJsonObject& system) -> Game* {
+        return writeConfig(config, system) && library.loadConfig(config) && library.games()->rowCount() == 1
+            ? library.games()->get(0) : nullptr;
+    };
+
+    // Named, under a console id Retro does not know.
+    QJsonObject system = systemConfig("roms");
+    system.insert("id", "homebrew");
+    QVERIFY(only(system));
+    QVERIFY(!only(system)->playable());
+    QVERIFY(only(system)->blocked().contains("emulator"));
+    system.insert("emulator", QJsonObject{ { "id", "mesen" } });
+    QVERIFY(only(system));
+    QCOMPARE(only(system)->emulator(), QStringLiteral("mesen"));
+
+    // A command of its own wins, and null means neither.
+    system = systemConfig("roms");
+    system.insert("emulator", QJsonObject{ { "program", "my-emulator" } });
+    QVERIFY(only(system));
+    QVERIFY(only(system)->emulator().isEmpty());
+    QCOMPARE(only(system)->launchCommand().value(0), QStringLiteral("my-emulator"));
+    system.insert("emulator", QJsonValue::Null);
+    QVERIFY(only(system));
+    QVERIFY(!only(system)->playable());
+
+    for (const QJsonObject& invalid : { QJsonObject{ { "id", "no-such-emulator" } },
+                                        QJsonObject{ { "id", "mesen" }, { "program", "x" } } }) {
+        system.insert("emulator", invalid);
+        QVERIFY(!only(system));
+    }
+
+    // Installed games share a file name; the folder has the title.
+    system = systemConfig("roms");
+    system.insert("id", "ps3");
+    system.insert("extensions", QJsonArray{ "bin" });
+    QVERIFY(only(system));
+    QCOMPARE(only(system)->title(), QStringLiteral("Lantern"));
+}
+
 void LibraryTests::checkReportsSetupProblems()
 {
     QTemporaryDir temp;
@@ -532,6 +586,7 @@ void LibraryTests::checkReportsSetupProblems()
     QVERIFY(text.contains(QStringLiteral("Set up your library")));
 
     QJsonObject browse = systemConfig("roms");
+    browse.insert("emulator", QJsonValue::Null);
     QJsonObject missing = systemConfig("empty");
     missing.insert("id", "gb");
     missing.insert("emulator", QJsonObject{

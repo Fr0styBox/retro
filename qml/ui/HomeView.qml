@@ -8,6 +8,8 @@ Flickable {
 
     property real scale_: 1.0
     property var covers: null
+    property real tile: 132
+    property real sideMargin: 0       // inside, so a lifted cover is not cut off
     property var currentGame: null     // played, not finished
     property var recentModel: null     // played, newest first
     property var addedModel: null      // every game, newest ROM first
@@ -73,6 +75,7 @@ Flickable {
     signal randomRequested()
     signal collectionsRequested()
     signal missingRequested()
+    signal emulatorsRequested()
 
     contentWidth: width
     contentHeight: column.height + 24 * scale_
@@ -82,7 +85,8 @@ Flickable {
 
     Column {
         id: column
-        width: root.width
+        x: root.sideMargin
+        width: root.width - 2 * x
         spacing: 22 * root.scale_
 
         HomeStats {
@@ -101,10 +105,13 @@ Flickable {
             id: links
             width: parent.width
             spacing: 16 * root.scale_
-            visible: api.catalogue.loaded
-            readonly property int navCount: visible ? 2 : 0
+            readonly property bool catalogued: api.catalogue.loaded
+            readonly property int navCount: catalogued ? 3 : 1
+            readonly property real cardWidth: catalogued ? (width - 2 * spacing) / 3 : width
             function open(index) {
-                if (index === 0)
+                if (index === navCount - 1)
+                    root.emulatorsRequested()
+                else if (index === 0)
                     root.collectionsRequested()
                 else
                     root.missingRequested()
@@ -112,7 +119,8 @@ Flickable {
 
             HomeCard {
                 selected: root.activeFocus && root.selectedRow === 0 && root.selectedColumn === 0
-                width: (parent.width - 16 * root.scale_) / 2
+                visible: links.catalogued
+                width: links.cardWidth
                 scale_: root.scale_
                 title: "Collections"
                 detail: api.catalogue.franchises.count + " series  ·  "
@@ -128,7 +136,8 @@ Flickable {
 
             HomeCard {
                 selected: root.activeFocus && root.selectedRow === 0 && root.selectedColumn === 1
-                width: (parent.width - 16 * root.scale_) / 2
+                visible: links.catalogued
+                width: links.cardWidth
                 scale_: root.scale_
                 title: "Missing Games"
                 detail: api.catalogue.totalWishlisted > 0
@@ -139,6 +148,25 @@ Flickable {
                 figure: String(api.catalogue.totalMissing)
                 figureLabel: "MISSING"
                 onActivated: root.missingRequested()
+            }
+
+            HomeCard {
+                readonly property var manager: api.emulators
+                selected: root.activeFocus && root.selectedRow === 0
+                          && root.selectedColumn === links.navCount - 1
+                width: links.cardWidth
+                scale_: root.scale_
+                title: "Emulators"
+                detail: manager.busy ? "Working on it"
+                      : manager.requiredMissingCount > 0 ? "Some are missing"
+                      : manager.updateCount > 0 ? "Updates are available"
+                      : "What plays your games"
+                glyph: "▷"
+                tint: T.color.good
+                figure: String(manager.requiredMissingCount || manager.updateCount || manager.installedCount)
+                figureLabel: manager.requiredMissingCount > 0 ? "NEEDED"
+                           : manager.updateCount > 0 ? "UPDATES" : "INSTALLED"
+                onActivated: root.emulatorsRequested()
             }
         }
 
@@ -266,7 +294,7 @@ Flickable {
             // row starts after it rather than repeating it a hand's
             // width lower.
             startIndex: root.currentGame ? 1 : 0
-            maxItems: 3
+            tile: root.tile
             title: "CONTINUE PLAYING"
             hint: "click to resume"
             onLaunchRequested: function(game) { root.launchRequested(game) }
@@ -281,10 +309,9 @@ Flickable {
             scale_: root.scale_
             covers: root.covers
             model: root.addedModel
-            maxItems: 5
+            tile: root.tile
             title: "RECENTLY ADDED"
             hint: "newest first"
-            meta: "added"
             onLaunchRequested: function(game) { root.launchRequested(game) }
             onDetailsRequested: function(game) { root.detailsRequested(game) }
             onHovered: function(game) { root.hovered(game) }

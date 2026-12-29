@@ -19,6 +19,17 @@ Item {
         return supported && game ? api.covers.urlFor(game) : ""
     }
 
+    // The picture a 2:3 cover is drawn from, "" when there is none.
+    function posterFor(game) {
+        const current = revision
+        if (!game)
+            return ""
+        if (typeof api.covers.posterFor === "function")
+            return api.covers.posterFor(game)
+        const assets = game.assets || {}
+        return urlFor(game) || assets.boxArt || assets.boxFront || ""
+    }
+
     function hasOverride(game) {
         return urlFor(game) !== ""
     }

@@ -55,8 +55,12 @@ class Game : public QObject {
 
     // Can this actually be launched, and if not, why. The library knew
     // this all along; it just had nowhere to say it.
-    Q_PROPERTY(QString blocked   READ blocked   CONSTANT)
-    Q_PROPERTY(bool    playable  READ playable  CONSTANT)
+    Q_PROPERTY(QString blocked   READ blocked   NOTIFY blockedChanged)
+    Q_PROPERTY(bool    playable  READ playable  NOTIFY blockedChanged)
+    // The emulator Retro manages for this game, or empty when the game
+    // has a command of its own. A playable game can still need its
+    // emulator installed first.
+    Q_PROPERTY(QString emulator  READ emulator  CONSTANT)
 
     // Mutable, persisted state.
     Q_PROPERTY(bool favorite  READ favorite  WRITE setFavorite  NOTIFY favoriteChanged)
@@ -93,10 +97,14 @@ public:
     const QStringList& launchCommand() const { return m_launchCommand; }
     void setLaunchCommand(const QStringList& command) { m_launchCommand = command; }
     QString legacyScan() const;
+    QString legacyScanPath() const { return m_legacyScan; }
     QVariantMap assets() const  { return m_assets; }
     Collection* collection() const { return m_collection; }
     QString blocked() const     { return m_blocked; }
-    bool    playable() const    { return m_blocked.isEmpty() && !m_launchCommand.isEmpty(); }
+    void    setBlocked(const QString& reason);
+    QString emulator() const    { return m_emulator; }
+    bool    playable() const    { return m_blocked.isEmpty()
+                                      && (!m_launchCommand.isEmpty() || !m_emulator.isEmpty()); }
 
     bool favorite() const       { return m_favorite; }
     bool completed() const      { return m_completed; }
@@ -114,6 +122,7 @@ public:
     Q_INVOKABLE void launch();
 
 signals:
+    void blockedChanged();
     void favoriteChanged();
     void completedChanged();
     void statsChanged();
@@ -122,7 +131,7 @@ signals:
 
 private:
     QString m_id, m_title, m_sortBy, m_franchise, m_summary, m_description;
-    QString m_developer, m_publisher, m_genre, m_file, m_blocked;
+    QString m_developer, m_publisher, m_genre, m_file, m_blocked, m_emulator;
     QStringList m_launchCommand, m_tags;
     bool m_ambiguous = false;
     int m_players = 1, m_releaseYear = 0, m_timeToBeat = 0, m_ownTimeToBeat = 0;

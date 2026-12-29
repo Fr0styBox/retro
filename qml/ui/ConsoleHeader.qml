@@ -15,26 +15,18 @@ Item {
     property real scale_: 1.0
     property var collection: null
     property int gameCount: 0
-    property bool isAll: false
-    property string headingOverride: ""
-    // Home has no game count to put under its name; everything else
-    // does, including a console with none.
-    property bool countVisible: true
-    // A glyph for the rows that are places rather than consoles, the
-    // same one the rail shows, so the masthead and the rail agree.
+    // Shown for the whole library, which has no console icon.
     property url glyph: ""
-    property string subtitle: ""
     readonly property var badge: collection
         ? ({ abbr: collection.abbr, brand: collection.brand })
-        : ({ abbr: root.headingOverride !== "" ? "\u2605" : "ALL", brand: "other" })
+        : ({ abbr: "ALL", brand: "other" })
 
     readonly property string customImage:
-        isAll || !collection ? "" : collection.icon
+        collection ? collection.icon : ""
 
-    // Matches the rail's own naming for a row that carries a glyph.
     readonly property string brandForGlyph: "glyph"
 
-    implicitHeight: 64 * scale_
+    implicitHeight: 58 * scale_
 
     Row {
         anchors.verticalCenter: parent.verticalCenter
@@ -44,7 +36,7 @@ Item {
         // ── console icon, or the generated mark ──────────────────────
         ConsoleMark {
             anchors.verticalCenter: parent.verticalCenter
-            width: 52 * root.scale_
+            width: 46 * root.scale_
             height: width
             scale_: root.scale_
             abbr: root.badge.abbr
@@ -61,9 +53,7 @@ Item {
 
             Text {
                 textFormat: Text.PlainText
-                text: root.headingOverride !== "" ? root.headingOverride
-                     : root.isAll ? "Games"
-                     : (root.collection ? root.collection.name : "")
+                text: root.collection ? root.collection.name : "Library"
                 font.family: T.font.display
                 font.pixelSize: T.size.title * root.scale_
                 font.weight: Font.Bold
@@ -78,7 +68,7 @@ Item {
                     visible: text !== ""
                     textFormat: Text.PlainText
                     text: {
-                        if (root.isAll || !root.collection)
+                        if (!root.collection)
                             return ""
                         // Full launch date, not just the year.
                         var d = new Date(root.collection.date)
@@ -92,7 +82,7 @@ Item {
                     color: T.color.textDim
                 }
                 Text {
-                    visible: !root.isAll && root.collection && root.collection.note !== ""
+                    visible: !!root.collection && root.collection.note !== ""
                     textFormat: Text.PlainText
                     text: root.collection ? root.collection.note : ""
                     font.family: T.font.ui
@@ -101,15 +91,6 @@ Item {
                     opacity: 0.8
                 }
                 Text {
-                    visible: root.subtitle !== ""
-                    textFormat: Text.PlainText
-                    text: root.subtitle
-                    font.family: T.font.ui
-                    font.pixelSize: T.size.micro * root.scale_
-                    color: T.color.textDim
-                }
-                Text {
-                    visible: root.countVisible
                     text: T.plural(root.gameCount, "game", "games")
                     font.family: T.font.ui
                     font.features: T.tabular

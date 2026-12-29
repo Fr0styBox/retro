@@ -96,4 +96,4 @@ Back up [your configuration](GUIDE.md#backups) before upgrading.
 ~/.local/share/doc/Retro/
 ```
 
-Your configuration, covers, ROMs and emulator saves are separate from these application files.
+Your configuration, covers, ROMs and emulator saves are separate from these application files. So are the emulators Retro installed: uninstall them under **Emulators** first if you no longer want them.

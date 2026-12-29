@@ -2,9 +2,11 @@ import QtQuick
 import "../js/Theme.js" as T
 import "../js/Filters.js" as F
 
-// Filter sheet. Every facet is multi-select and ORs within itself;
-// different facets AND together, so "Platform or Shooter, from the 90s,
-// favourites only" is one query.
+// Filter sheet. Genre, decade and franchise are multi-select and OR
+// within themselves; different facets AND together, so "Platform or
+// Shooter, from the 90s, favourites only" is one query. Console picks
+// one at a time, and belongs to the shell: it names the page and sets
+// the shape of its tiles.
 //
 // Options are built from the games actually present — a genre you own
 // nothing in never appears, and the counts are live.
@@ -17,13 +19,23 @@ FocusScope {
     property var franchises: []
     property bool favouritesOnly: false
     property string completion: ""          // "", unplayed, playing, completed
+    property var consoles: []
+    property string platform: ""            // short name of the picked console
 
     readonly property int activeCount:
         genres.length + decades.length + franchises.length
         + (favouritesOnly ? 1 : 0) + (completion !== "" ? 1 : 0)
+        + (platform !== "" ? 1 : 0)
 
     signal closed()
     signal changed()
+    signal platformPicked(string shortName)
+
+    // How the covers look. Not a filter, so not counted as one.
+    property int coverSize: T.coverSizeDefault
+    property bool canFetchCovers: false
+    signal coverSizePicked(int size)
+    signal portraitsRequested()
 
     // ── option lists, counted from the current source ────────────────
     property var genreOpts: []
@@ -80,6 +92,7 @@ FocusScope {
     function clearAll() {
         genres = []; decades = []; franchises = []
         favouritesOnly = false; completion = ""
+        root.platformPicked("")
         root.changed()
     }
 
@@ -265,6 +278,79 @@ FocusScope {
                                 item.picked.connect(function () {
                                     root.completion = (root.completion === modelData) ? "" : modelData
                                     root.changed()
+                                })
+                            }
+                        }
+                    }
+                }
+            }
+
+            // covers
+            Column {
+                width: parent.width
+                spacing: 7 * root.scale_
+                Text {
+                    text: "COVERS"
+                    font.family: T.font.ui
+                    font.pixelSize: 9 * root.scale_
+                    font.weight: Font.Bold
+                    font.letterSpacing: 1.2 * root.scale_
+                    color: T.color.textDim
+                }
+                Flow {
+                    width: parent.width
+                    spacing: 6 * root.scale_
+                    Repeater {
+                        model: T.coverSizeNames
+                        Loader {
+                            sourceComponent: chip
+                            onLoaded: {
+                                const size = index
+                                item.label = modelData
+                                item.on = Qt.binding(function () { return root.coverSize === size })
+                                item.picked.connect(function () { root.coverSizePicked(size) })
+                            }
+                        }
+                    }
+                    Loader {
+                        sourceComponent: chip
+                        active: root.canFetchCovers
+                        visible: active
+                        onLoaded: {
+                            item.label = "Portrait covers…"
+                            item.picked.connect(function () { root.portraitsRequested() })
+                        }
+                    }
+                }
+            }
+
+            // console
+            Column {
+                width: parent.width
+                spacing: 7 * root.scale_
+                visible: root.consoles.length > 0
+                Text {
+                    text: "CONSOLE"
+                    font.family: T.font.ui
+                    font.pixelSize: 9 * root.scale_
+                    font.weight: Font.Bold
+                    font.letterSpacing: 1.2 * root.scale_
+                    color: T.color.textDim
+                }
+                Flow {
+                    width: parent.width
+                    spacing: 6 * root.scale_
+                    Repeater {
+                        model: root.consoles
+                        Loader {
+                            sourceComponent: chip
+                            onLoaded: {
+                                const name = modelData.shortName
+                                item.label = modelData.name
+                                item.count = modelData.count
+                                item.on = Qt.binding(function () { return root.platform === name })
+                                item.picked.connect(function () {
+                                    root.platformPicked(root.platform === name ? "" : name)
                                 })
                             }
                         }

@@ -14,11 +14,12 @@
 
 ![Retro’s game library with console filters, favourites and completion marks across 40 games.](docs/images/library.png)
 
-Browse games from all your ROM folders in one place. Retro opens each game in your chosen emulator and returns to your library when you quit.
+Browse games from all your ROM folders in one place. Retro installs the emulators they need, opens each game and returns to your library when you quit.
 
 ## Features
 
 - **Browse by console.** Search, filter and favourite games across systems.
+- **Emulators taken care of.** Install, update and start standalone emulators for 22 consoles without leaving Retro. [What has been tested](docs/EMULATORS.md#what-has-been-tested)
 - **Readable titles and automatic covers.** Retro tidies dump-set file names and finds artwork already in your ROM folders.
 - **Track progress.** Find recent titles on Home and track play time and completion.
 - **Complete a series.** Compare your games with a local catalogue and keep a wishlist.
@@ -41,7 +42,7 @@ Other CPU architectures, Windows and macOS are untested and have no official bui
 
 ## Getting started
 
-Bring your own games, emulators, cores and any required firmware.
+Bring your own games and any required firmware. Retro can install the emulators.
 
 To look around first, open the bundled sample. It needs no emulator.
 
@@ -50,8 +51,9 @@ To look around first, open the bundled sample. It needs no emulator.
 ```
 
 1. Copy [the example configuration](examples/library.json) to `~/.config/retro/retro/library.json`.
-2. Set each console’s ROM folder, file extensions and [emulator command](docs/GUIDE.md#library-setup).
-3. Run `retro --check` to confirm each folder and emulator, then open Retro. Press **F5** to rescan after adding games.
+2. Set each console’s ID, ROM folder and [file extensions](docs/GUIDE.md#library-setup).
+3. Run `retro --check` to confirm each folder, then open Retro. Press **F5** to rescan after adding games.
+4. Open **Emulators** and select **Install … your library needs**.
 
 **iiDB cover search is experimental.** Live authenticated search, previews and downloads are unverified. Local covers work without an account.
 
@@ -59,6 +61,7 @@ To look around first, open the bundled sample. It needs no emulator.
 
 - [Installation, updates and removal](docs/INSTALL.md)
 - [Library setup, controls and Pegasus imports](docs/GUIDE.md)
+- [Emulators, firmware and updates](docs/EMULATORS.md)
 - [Collections, artwork and screenshots](docs/GUIDE.md#collections-and-covers)
 - [Troubleshooting](docs/GUIDE.md#troubleshooting) · [Changelog](CHANGELOG.md)
 

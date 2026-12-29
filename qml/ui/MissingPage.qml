@@ -11,6 +11,7 @@ FocusScope {
     id: root
 
     property real scale_: 1.0
+    property real tile: 132
     signal closed()
     signal entryActivated(var entry)
 
@@ -264,8 +265,16 @@ FocusScope {
         focus: true
         keyNavigationEnabled: true
         boundsBehavior: Flickable.StopAtBounds
-        cellWidth: Math.floor(width / Math.max(1, Math.floor(width / (168 * root.scale_))))
-        cellHeight: cellWidth + 42 * root.scale_
+        // Half a gap either side of each cover; the outer halves hang over
+        // the page's margins, so the covers line up with the header.
+        anchors.leftMargin: -gap / 2
+        anchors.rightMargin: -gap / 2
+        readonly property int gap: Math.round(T.metric.gap * root.scale_)
+        readonly property int tileW: T.tileFor(width - gap, root.tile * root.scale_, gap)
+        cellWidth: tileW + gap
+        cellHeight: Math.round(tileW * T.metric.posterRatio) + 24 * root.scale_ + gap
+        topMargin: 4 * root.scale_
+        reuseItems: true
         model: shown
 
         delegate: CatalogueTile {

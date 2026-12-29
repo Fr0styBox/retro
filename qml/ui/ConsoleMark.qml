@@ -8,7 +8,7 @@ import "../js/Theme.js" as T
 // `pegasus-artwork consoles`. They already arrive square with their own
 // rounded edge and coloured rim, so the drawn squircle sits underneath
 // as the fallback rather than as a frame around them. The fallback is
-// what a console we have no icon for still gets, and what the rail shows
+// what a console we have no icon for still gets, and what the masthead shows
 // in the frame or two before an icon has decoded.
 Item {
     id: root
@@ -18,11 +18,11 @@ Item {
     property string image: ""         // console icon, "" for none
     // A glyph drawn on the badge instead of the short mark, for the
     // rows that are not consoles and have no two-letter name. Sits in
-    // the same place as the mark, so the rail stays one column.
+    // the same place as the mark, so every mark stays the same width.
     //
     // A url rather than a string: a relative string would be resolved
     // here, against ConsoleMark's own directory, no matter which file
-    // set it — so the rail and the masthead would need different paths
+    // set it — so callers in different folders would need different paths
     // to the same icon. A url is resolved where it is written.
     property url glyph: ""
     readonly property bool hasGlyph: String(root.glyph) !== ""
@@ -122,7 +122,7 @@ Item {
         fillMode: Image.PreserveAspectFit
         asynchronous: true
         // The source art is 1024px square; decoding it at that size for a
-        // 32px badge is most of a rail's worth of memory for nothing.
+        // small badge is a lot of memory for nothing.
         sourceSize.width: Math.round(parent.width * 2)
         sourceSize.height: Math.round(parent.height * 2)
         visible: root.hasImage

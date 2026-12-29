@@ -1,10 +1,11 @@
 #include "Launcher.h"
+#include "Collection.h"
 #include "Game.h"
+#include "emulators/ProcessSession.h"
 
 #include <QDir>
 #include <QFileInfo>
 #include <QHash>
-#include <QQuickWindow>
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <limits>
@@ -115,14 +116,19 @@ QString resolveProgram(const QString& name)
 
 Launcher::Launcher(QObject* parent) : QObject(parent) {}
 
-void Launcher::setWindow(QQuickWindow* window)
+Emulators::LaunchRequest launchRequest(const Game* game)
 {
-    m_window = window;
+    Emulators::LaunchRequest request;
+    if (game->collection())
+        request.console = game->collection()->shortName();
+    request.emulator = game->emulator();
+    request.file = game->file();
+    return request;
 }
 
-void Launcher::launch(Game* game)
+void Launcher::launch(Game* game, bool ignoreFirmware)
 {
-    if (!game || m_process)
+    if (!game || m_session)
         return;
 
     const auto fail = [this, game](const QString& message) {
@@ -140,42 +146,69 @@ void Launcher::launch(Game* game)
         return;
     }
 
-    QStringList arguments = game->launchCommand();
-    const QString name = arguments.takeFirst();
-    const QString program = findProgram(name);
-    if (program.isEmpty()) {
-        fail(QStringLiteral("Cannot find executable %1. Check the emulator path or PATH.").arg(name));
+    if (game->launchCommand().isEmpty()) {
+        using Kind = Emulators::LaunchProblem::Kind;
+        Emulators::LaunchRequest request = launchRequest(game);
+        request.fullscreen = m_fullscreen;
+        request.ignoreFirmware = ignoreFirmware;
+        const Emulators::LaunchProblem problem = m_provider ? m_provider->check(request)
+            : Emulators::LaunchProblem{ Kind::Unsupported, {}, QStringLiteral("No emulator for this game.") };
+        if (problem.kind == Kind::NotInstalled || problem.kind == Kind::MissingFirmware
+            || problem.kind == Kind::NeedsInstall || problem.kind == Kind::MissingLicence)
+            emit needsAttention(problem, game);
+        else if (problem)
+            fail(problem.message);
+        else
+            begin(m_provider->createSession(request, this), game);
         return;
     }
-    for (QString& argument : arguments)
+
+    QString error;
+    if (Emulators::GameSession* session = customSession(game, error))
+        begin(session, game);
+    else
+        fail(error);
+}
+
+Emulators::GameSession* Launcher::customSession(Game* game, QString& error)
+{
+    const QFileInfo file(game->file());
+    Emulators::Command command;
+    command.arguments = game->launchCommand();
+    const QString name = command.arguments.takeFirst();
+    command.program = findProgram(name);
+    if (command.program.isEmpty()) {
+        error = QStringLiteral("Cannot find executable %1. Check the emulator path or PATH.").arg(name);
+        return nullptr;
+    }
+    for (QString& argument : command.arguments)
         argument = substituteFileArguments(argument, file);
+    return new Emulators::ProcessSession(command, file.absolutePath(), name, this);
+}
 
+void Launcher::begin(Emulators::GameSession* session, Game* game)
+{
+    using Emulators::GameSession;
     m_game = game;
-    m_process = new QProcess(this);
-    m_process->setProcessChannelMode(QProcess::ForwardedChannels);
-    m_process->setWorkingDirectory(file.absolutePath());
+    m_session = session;
 
-    connect(m_process, &QProcess::started, this, [this]() {
+    connect(session, &GameSession::started, this, [this]() {
         m_clock.start();
-        if (m_window) {
-            m_previousVisibility = m_window->visibility();
-            m_window->hide();
-        }
+        emit started(m_game);
     });
-    connect(m_process, &QProcess::errorOccurred, this, [this, name](QProcess::ProcessError error) {
-        if (error != QProcess::FailedToStart)
-            return;
-        const QString message = QStringLiteral("Could not start %1: %2").arg(name, m_process->errorString());
+    connect(session, &GameSession::failedToStart, this, [this, session](const QString& reason) {
+        const QString message = QStringLiteral("Could not start %1: %2").arg(session->name(), reason);
         const QPointer<Game> game = m_game;
         cleanUp();
         emit errorOccurred(message, game);
     });
-    connect(m_process, &QProcess::finished, this, [this, name](int code, QProcess::ExitStatus status) {
+    connect(session, &GameSession::ended, this, [this, session](int code, bool crashed) {
         const QPointer<Game> game = m_game;
-        if (status == QProcess::CrashExit || code != 0) {
-            const QString message = status == QProcess::CrashExit
-                ? QStringLiteral("%1 stopped unexpectedly.").arg(name)
-                : QStringLiteral("%1 exited with status %2.").arg(name).arg(code);
+        if (crashed || code != 0) {
+            const QString known = crashed ? QString() : session->explain(code);
+            const QString message = !known.isEmpty() ? known
+                : crashed ? QStringLiteral("%1 stopped unexpectedly.").arg(session->name())
+                : QStringLiteral("%1 exited with status %2.").arg(session->name()).arg(code);
             cleanUp();
             emit errorOccurred(message, game);
             return;
@@ -189,19 +222,13 @@ void Launcher::launch(Game* game)
     });
 
     emit runningChanged();
-    m_process->start(program, arguments);
+    session->start();
 }
 
 void Launcher::cleanUp()
 {
-    m_process->deleteLater();
-    m_process = nullptr;
+    m_session->deleteLater();
+    m_session = nullptr;
     m_game.clear();
-    if (m_window && m_previousVisibility != QWindow::Hidden) {
-        m_window->setVisibility(m_previousVisibility);
-        m_window->raise();
-        m_window->requestActivate();
-    }
-    m_previousVisibility = QWindow::Hidden;
     emit runningChanged();
 }

@@ -2,6 +2,8 @@
 #include "Check.h"
 #include "Frontend.h"
 #include "Library.h"
+#include "Portraits.h"
+#include "emulators/Manager.h"
 
 #include <QGuiApplication>
 #include <QIcon>
@@ -70,6 +72,11 @@ static int launchFromCommandLine(QGuiApplication& app, Api& api, const QString& 
     }
 
     QObject::connect(&api, &Api::launchFailed, &app, [&app, &err](const QString& message) {
+        err << message << '\n' << Qt::flush;
+        app.exit(1);
+    });
+    QObject::connect(&api, &Api::launchNeeds, &app,
+                     [&app, &err](const QString&, const QString&, const QString& message) {
         err << message << '\n' << Qt::flush;
         app.exit(1);
     });
@@ -221,6 +228,7 @@ int main(int argc, char* argv[])
     registerRetroTypes();
 
     QQmlApplicationEngine engine;
+    addCoverProvider(engine);
     static CachingNetwork network;
     engine.setNetworkAccessManagerFactory(&network);
     engine.rootContext()->setContextProperty(QStringLiteral("api"), &api);
@@ -238,6 +246,14 @@ int main(int argc, char* argv[])
     if (engine.rootObjects().isEmpty()) {
         qCritical("Could not load the interface from %s", qPrintable(interface.toDisplayString()));
         return 1;
+    }
+
+    // A screenshot shows what is there without asking the network.
+    if (parser.isSet(shotOpt))
+        api.emulators()->refresh();
+    else {
+        api.emulators()->begin();
+        api.portraits()->begin();
     }
 
     auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
