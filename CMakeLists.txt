@@ -27,6 +27,7 @@ add_library(retro_core STATIC
     src/Launcher.cpp
     src/Library.cpp
     src/Memory.cpp
+    src/Portraits.cpp
     src/Scanner.cpp
     src/Thumbnails.cpp
     src/Titles.cpp

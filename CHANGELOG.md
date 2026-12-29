@@ -8,12 +8,16 @@
 - **Play without writing a command.** A console with a known ID uses its emulator automatically. If it is missing, Retro offers to install it when you start a game.
 - **Firmware status and import** for the emulators that need files from your console.
 - **Emulator icons.** Every supported emulator shows its own icon, installed or not.
+- **Portrait covers.** Every game is shown on a larger 2:3 cover with its name underneath, in the library, on Home and in collections. A portrait box scan is used when you have one. Art of another shape is shown whole, over a blurred copy of itself.
+- **Cover size.** Five sizes, from the slider at the bottom right, `+` and `-`, or **Filters**.
+- **Find portrait covers (experimental).** With your own SteamGridDB key, Retro can fetch covers for the games that only have square or landscape art. Downloads with a live key are unverified.
 - **PKG and CIA files.** Retro explains how to install one, hands it to the emulator where it can, and then plays the installed copy from the same entry.
 
 ### Changed
 
 - **Home** and **Library** tabs in the top bar replace the sidebar, leaving more room for covers. Pick a console or your favourites from **Filters**. `Q`/`E` and the shoulder buttons switch tabs, and `H` no longer does anything.
-- Covers load much faster, and a tile no longer shows the game’s initials while its cover is loading. Initials now mean there is no artwork.
+- Covers load much faster, and a tile no longer shows the game’s initials while its cover is loading. A game without artwork shows its name on a plain cover.
+- The page no longer moves when you point at a row that is partly out of view.
 - Retro stays open while you play instead of hiding its window. Closing it during a game no longer closes the emulator.
 - Leaving out `emulator` used to mean browse only. For the 22 known console IDs it now selects the managed emulator. Set `"emulator": null` to browse only. Your own `program` commands work as before.
 - Games from a Pegasus export start in the managed emulator for their console. Launch commands in the export still need `--trust-legacy-launch`, and take precedence when you use it.

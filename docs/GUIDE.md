@@ -73,6 +73,7 @@ To use folders elsewhere, set `"covers"` or `"screenshots"` on the console to a 
 | Toggle wishlist on Missing Games | F | X |
 | Open filters | T | Y |
 | Cycle game grid sort modes | S | — |
+| Larger or smaller covers | + / - | Under **Filters** |
 | Switch between Home and Library | Q / E | Left / right shoulder |
 | Page up or down | Page Up / Page Down | Left / right trigger |
 
@@ -120,6 +121,20 @@ Open game details and select a PNG, JPEG or WebP image you have permission to us
 ![Tobu Tobu Girl Deluxe on Game Boy Color with play time, completion controls and four gameplay images.](images/details.png)
 
 *Tobu Tobu Girl Deluxe* graphics by Lukas Erritsø Hansen for Tangram Games, scaled for display under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [artwork sources and credits](ASSET-OWNERSHIP.md#artwork). Screenshots use sample data. Third-party artwork remains the property of its owners and is excluded from Retro’s MIT licence. No affiliation or endorsement is implied.
+
+### Cover shape and size
+
+Covers are shown at 2:3. Retro uses, in order: the cover you chose, a portrait it fetched, the scan of the box, and the imported cover. A picture close to 2:3 is trimmed slightly to fit. Any other shape is shown whole over a blurred copy of itself. Your files are never changed.
+
+Set the size with the slider at the bottom right, `+` and `-`, or **Filters**, which also works with a controller.
+
+### Portrait covers from SteamGridDB (experimental)
+
+**Downloads with a live key are unverified.** Tests use simulated replies.
+
+Select **Find portrait covers**, enter the API key from [your SteamGridDB preferences](https://www.steamgriddb.com/profile/preferences/api) and start. Retro sends the names of the games that have no portrait artwork, and uses a result only when the name matches and the release year, if both are known, is within three years.
+
+Each cover is downloaded once to `covers/portraits/` in the configuration directory. Existing artwork is kept. Games with no match are recorded in `portraits.json` and tried again after 30 days. New games are looked for at startup and after a refresh. The key is stored in `steamgriddb.json`, readable only by your user; delete that file to stop.
 
 ### iiDB cover search (experimental)
 

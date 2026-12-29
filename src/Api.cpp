@@ -5,6 +5,7 @@
 #include "Keys.h"
 #include "Covers.h"
 #include "IiDB.h"
+#include "Portraits.h"
 #include "Gamepad.h"
 #include "Catalogue.h"
 #include "Game.h"
@@ -25,6 +26,7 @@ Api::Api(const QString& libraryPath, const QString& configDir,
     , m_keys(new Keys(configDir + QStringLiteral("/keys.json"), this))
     , m_covers(new Covers(configDir + QStringLiteral("/covers"), this))
     , m_iidb(new IiDB(m_covers, this))
+    , m_portraits(new Portraits(configDir, m_covers, m_library, this))
     , m_gamepad(new Gamepad(configDir + QStringLiteral("/pad.json"), this))
     , m_catalogue(new Catalogue(configDir + QStringLiteral("/collections.json"), m_covers, this))
     , m_emulators(new Emulators::Manager(Emulators::Host::current(),
@@ -140,6 +142,7 @@ qint64 Api::playTimeTotal() const
     return secs;
 }
 QObject* Api::iidbObject() const { return m_iidb; }
+QObject* Api::portraitsObject() const { return m_portraits; }
 QObject* Api::padObject() const { return m_gamepad; }
 QObject* Api::catalogueObject() const { return m_catalogue; }
 QObject* Api::emulatorsObject() const { return m_emulators; }

@@ -106,7 +106,12 @@ QString Covers::urlFor(Game* game) const
 {
     if (!has(game))
         return {};
-    const QFileInfo file(pathFor(game));
+    return versioned(pathFor(game), game);
+}
+
+QString Covers::versioned(const QString& path, Game* game) const
+{
+    const QFileInfo file(path);
     QUrl url = QUrl::fromLocalFile(file.absoluteFilePath());
     QUrlQuery query;
     query.addQueryItem(QStringLiteral("v"), QString::number(file.lastModified().toMSecsSinceEpoch()));
@@ -114,6 +119,63 @@ QString Covers::urlFor(Game* game) const
     query.addQueryItem(QStringLiteral("r"), QString::number(m_revisions.value(game->id())));
     url.setQuery(query);
     return url.toString(QUrl::FullyEncoded);
+}
+
+QString Covers::posterPathFor(Game* game) const
+{
+    const QFileInfo cover(pathFor(game));
+    return cover.filePath().isEmpty() ? QString()
+        : QDir(m_directory).filePath(QStringLiteral("portraits/") + cover.completeBaseName() + QStringLiteral(".jpg"));
+}
+
+QString Covers::posterFor(Game* game) const
+{
+    if (!game)
+        return {};
+    if (const QString own = urlFor(game); !own.isEmpty())
+        return own;
+    const QFileInfo poster(posterPathFor(game));
+    if (!poster.isSymLink() && Artwork::isRasterFile(poster))
+        return versioned(poster.filePath(), game);
+    const QVariantMap assets = game->assets();
+    if (assets.value(QStringLiteral("boxArt")).toString().isEmpty() && !game->legacyScanPath().isEmpty()
+        && Artwork::isMisnamedJpeg(QFileInfo(game->legacyScanPath())))
+        return QUrl::fromLocalFile(game->legacyScanPath()).toString(QUrl::FullyEncoded);
+    for (const char* key : { "boxArt", "boxFront", "autoCover" })
+        if (const QString art = assets.value(QLatin1String(key)).toString(); !art.isEmpty())
+            return art;
+    return {};
+}
+
+bool Covers::needsPoster(Game* game) const
+{
+    if (!game || game->id().isEmpty() || has(game) || QFileInfo::exists(posterPathFor(game)))
+        return false;
+    const QUrl art(posterFor(game));
+    if (!art.isLocalFile())
+        return true;
+    QImageReader reader(art.toLocalFile());
+    if (Artwork::isMisnamedJpeg(QFileInfo(reader.fileName())))
+        reader.setFormat("jpeg");
+    return !Artwork::fitsPoster(reader.size());
+}
+
+bool Covers::writePoster(Game* game, const QByteArray& bytes)
+{
+    const QString target = game ? posterPathFor(game) : QString();
+    const QFileInfo info(target);
+    if (target.isEmpty() || info.isSymLink() || bytes.isEmpty() || bytes.size() > maxInputBytes)
+        return false;
+    const QImage image = decodeCover(bytes, 1200);
+    if (!Artwork::fitsPoster(image.size()))
+        return false;
+    QSaveFile file(target);
+    if (!QDir().mkpath(info.absolutePath()) || !file.open(QIODevice::WriteOnly)
+        || !image.convertToFormat(QImage::Format_RGB32).save(&file, "JPEG", 92) || !file.commit())
+        return false;
+    ++m_revisions[game->id()];
+    emit changed(game);
+    return true;
 }
 
 QString Covers::write(Game* game, const QByteArray& bytes)

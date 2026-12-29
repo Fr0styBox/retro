@@ -37,6 +37,7 @@ The icons in `qml/ui/icons/emulators/` identify the emulators Retro can install.
 
 ## External game data and artwork
 
+- **SteamGridDB** is an optional source of portrait covers, used with your own key. Images are made by its community and remain subject to the rights of their respective owners. [SteamGridDB](https://www.steamgriddb.com/)
 - **iiDB** is an optional source of cover art. Catalog data from iiDB is adapted from the Libretro Database and licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Images are subject to the rights of their respective owners. The provider documents the applicable terms for requests and private caching. [iiDB](https://iidb.iisu.network/) · [Licensing and copyright](https://iisu.network/license) · [Terms of service](https://iisu.network/terms)
 - **LaunchBox Games Database** is the historical source for locally supplied catalogues produced by external tooling. Use catalogue data and any accompanying artwork according to their own terms and permissions. [LaunchBox Games Database](https://gamesdb.launchbox-app.com/)
 - **Pegasus Frontend** is a separate GPL-3.0-or-later project. The legacy import reads a JSON export produced by separate tools. The Pegasus application is supplied separately. [Pegasus source and license](https://github.com/mmatyas/pegasus-frontend/blob/master/LICENSE.md)

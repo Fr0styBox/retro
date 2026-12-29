@@ -25,6 +25,8 @@ FocusScope {
         consoles.find(c => "console:" + c.shortName === collectionKey) || null
     property int sortMode: 0
     property bool sortAscending: Sort.defaultAscending(0)
+    property int coverSize: T.coverSizeDefault
+    readonly property real tile: T.coverSizes[coverSize]
     property var detailGame: null
     property var hoverGame: null
     property bool filtersOpen: false
@@ -50,7 +52,7 @@ FocusScope {
 
     function open(key) {
         collectionKey = key
-        grid.currentIndex = 0
+        grid.restart()
         persist()
     }
 
@@ -80,7 +82,15 @@ FocusScope {
         sortMode        = Sort.restore(api.memory.has("sortMode") ? api.memory.get("sortMode") : "")
         sortAscending   = api.memory.has("sortAscending") ? api.memory.get("sortAscending")
                                                           : Sort.defaultAscending(sortMode)
+        if (api.memory.has("coverSize"))
+            coverSize = Math.max(0, Math.min(T.coverSizes.length - 1,
+                                             Math.round(api.memory.get("coverSize")) || 0))
         focusShelf()
+    }
+
+    function setCoverSize(size) {
+        coverSize = Math.max(0, Math.min(T.coverSizes.length - 1, size))
+        api.memory.set("coverSize", coverSize)
     }
 
     onPageOpenChanged: if (!pageOpen && !inDetail) focusShelf()
@@ -398,7 +408,7 @@ FocusScope {
         anchors.rightMargin: T.metric.pad * root.scale_
         anchors.topMargin: 4 * root.scale_
         // Home opens straight onto its cards; the tab already names it.
-        height: root.onHome ? 0 : 64 * root.scale_
+        height: root.onHome ? 0 : 58 * root.scale_
         scale_: root.scale_
         visible: !root.onHome && !root.inDetail && !root.pageOpen
         z: 4
@@ -414,10 +424,10 @@ FocusScope {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: dock.top
-        anchors.leftMargin: T.metric.pad * root.scale_
-        anchors.rightMargin: T.metric.pad * root.scale_
         anchors.topMargin: 8 * root.scale_
         anchors.bottomMargin: 4 * root.scale_
+        sideMargin: T.metric.pad * root.scale_
+        tile: root.tile
         scale_: root.scale_
         covers: coverStore
         visible: root.onHome && !root.inDetail && !root.pageOpen
@@ -487,6 +497,7 @@ FocusScope {
         FranchisePage {
             scale_: root.scale_
             franchise: root.openFranchise
+            tile: root.tile
             onClosed: root.page = "collections"
             onEntryActivated: function(entry) { root.openCatalogueEntry(entry) }
         }
@@ -495,6 +506,7 @@ FocusScope {
         id: missingPage
         MissingPage {
             scale_: root.scale_
+            tile: root.tile
             onClosed: root.page = ""
             onEntryActivated: function(entry) { root.openCatalogueEntry(entry) }
         }
@@ -522,17 +534,13 @@ FocusScope {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: dock.top
-        // The grid insets its first tile by a gap; this lines it up with
-        // the masthead.
-        anchors.leftMargin: (T.metric.pad - T.metric.gap) * root.scale_
-        anchors.rightMargin: T.metric.pad * root.scale_ - 6 * root.scale_
         anchors.bottomMargin: 4 * root.scale_
         scale_: root.scale_
         model: shownGames
         covers: coverStore
-        // "All games" mixes every console, so there is no single correct
-        // shape; a square cell lets each cover letterbox symmetrically.
-        tileRatio: root.openConsole ? root.openConsole.ratio || 1.0 : 1.0
+        sideMargin: T.metric.pad * root.scale_
+        tile: root.tile
+        mixed: !root.openConsole
         visible: !root.inDetail && !root.onHome && !root.pageOpen
         focus: true
         z: 3
@@ -565,7 +573,7 @@ FocusScope {
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: parent.left
             anchors.leftMargin: T.metric.pad * root.scale_
-            anchors.right: refreshButton.left
+            anchors.right: dockTools.left
             anchors.rightMargin: T.metric.pad * root.scale_
             textFormat: Text.PlainText
             elide: Text.ElideRight
@@ -579,12 +587,47 @@ FocusScope {
                          + "X favourites  ·  Y filters  ·  LB/RB switch tabs"
                 }
                 var bits = ["Click opens", "Right-click plays", "/ searches",
-                            "F favourites", "T filters", "Q/E switch tabs"]
+                            "F favourites", "T filters", "+/− cover size", "Q/E switch tabs"]
                 return bits.join("  ·  ")
             }
             font.family: T.font.ui
             font.pixelSize: 9 * root.scale_
             color: T.color.textDim
+        }
+
+        Row {
+            id: dockTools
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.right: refreshButton.left
+            anchors.rightMargin: 10 * root.scale_
+            spacing: 14 * root.scale_
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: root.canFetchCovers && (api.portraits.busy || !api.portraits.hasKey)
+                text: visible && api.portraits.busy
+                      ? "Finding covers  " + Math.round(api.portraits.progress * 100) + "%"
+                      : "Find portrait covers"
+                font.family: T.font.ui
+                font.features: T.tabular
+                font.pixelSize: T.size.small * root.scale_
+                color: portraitMouse.containsMouse ? T.color.text : T.color.textMid
+                MouseArea {
+                    id: portraitMouse
+                    anchors.fill: parent
+                    anchors.margins: -6 * root.scale_
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.openPortraits()
+                }
+            }
+            SizeSlider {
+                anchors.verticalCenter: parent.verticalCenter
+                scale_: root.scale_
+                steps: T.coverSizes.length
+                value: root.coverSize
+                onPicked: function(value) { root.setCoverSize(value) }
+            }
         }
 
         // ── refresh, bottom right ────────────────────────────────────
@@ -652,8 +695,12 @@ FocusScope {
         focus: visible
         z: 15
 
+        coverSize: root.coverSize
+        canFetchCovers: root.canFetchCovers
+        onCoverSizePicked: function(size) { root.setCoverSize(size) }
+        onPortraitsRequested: root.openPortraits()
         onClosed: root.filtersOpen = false
-        onChanged: grid.currentIndex = 0
+        onChanged: grid.restart()
         onPlatformPicked: function(shortName) {
             if (shortName !== "")
                 root.open("console:" + shortName)
@@ -747,7 +794,21 @@ FocusScope {
         }
     }
 
+    // ── portrait covers ──────────────────────────────────────────────
+    PortraitPrompt {
+        id: portraitPrompt
+        anchors.fill: parent
+        scale_: root.scale_
+        portraits: root.canFetchCovers ? api.portraits : null
+        visible: false
+        z: 18
+        onClosed: root.closePrompt()
+    }
+
     // ── actions ──────────────────────────────────────────────────────
+    readonly property bool canFetchCovers: !!api.portraits
+    function openPortraits() { portraitPrompt.open() }
+
     function launch(game) {
         if (game)
             game.launch()
@@ -762,10 +823,13 @@ FocusScope {
 
     function closePrompt() {
         emulatorPrompt.visible = false
+        portraitPrompt.visible = false
         if (inDetail)
             detail.forceActiveFocus()
         else if (pageOpen && collectionPage.item)
             collectionPage.item.forceActiveFocus()
+        else if (filtersOpen)
+            filterPanel.forceActiveFocus()
         else
             focusShelf()
     }
@@ -794,6 +858,12 @@ FocusScope {
         if (event.key === Qt.Key_F5 && !event.isAutoRepeat) {
             event.accepted = true
             api.refreshLibrary()
+            return
+        }
+
+        if (event.key === Qt.Key_Plus || event.key === Qt.Key_Equal || event.key === Qt.Key_Minus) {
+            event.accepted = true
+            root.setCoverSize(root.coverSize + (event.key === Qt.Key_Minus ? -1 : 1))
             return
         }
 

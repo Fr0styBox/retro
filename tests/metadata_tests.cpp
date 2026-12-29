@@ -6,6 +6,7 @@
 #include "IiDB.h"
 #include "Launcher.h"
 #include "Library.h"
+#include "Portraits.h"
 #include "Memory.h"
 #include "StateFile.h"
 
@@ -34,6 +35,8 @@ private slots:
     void iiDbConsentAndRequestBoundaries();
     void iiDbAccessErrors();
     void iiDbMissingThumbnailsAndRestart();
+    void portraitsFetchOnlyWhatIsNeeded();
+    void portraitsStopOnRefusal();
 };
 
 // Keep multiline JSON fixtures out of the moc preprocessor.
@@ -450,4 +453,122 @@ void MetadataTests::iiDbMissingThumbnailsAndRestart()
 
 QTEST_MAIN(MetadataTests)
 #include "metadata_tests.moc"
+class PortraitNetwork : public QNetworkAccessManager {
+public:
+    QList<QNetworkRequest> requests;
+    int status = 200;
+
+protected:
+    QNetworkReply* createRequest(Operation, const QNetworkRequest& request, QIODevice*) override
+    {
+        requests.append(request);
+        const QString path = request.url().path();
+        QByteArray result = R"({"success":true,"data":[]})";
+        if (path.endsWith(QLatin1String("Paper Comet: Dusk")))
+            result = R"({"data":[{"id":4,"name":"Paper Comet Dusk 2"},
+                                 {"id":5,"name":"PAPER COMET - Dusk","release_date":1420070400},
+                                 {"id":6,"name":"Paper Comet Dusk","release_date":788918400}]})";
+        else if (path.endsWith(QLatin1String("/grids/game/6")))
+            result = R"({"data":[{"url":"https://example.org/other.png"},
+                                 {"url":"https://cdn2.steamgriddb.com/grid/fr.png","language":"fr"},
+                                 {"url":"https://cdn2.steamgriddb.com/grid/en.png","language":"en"}]})";
+        else if (path == QLatin1String("/grid/en.png"))
+            result = samplePng();
+        return new SampleReply(request, result, status, this);
+    }
+};
+
+void MetadataTests::portraitsFetchOnlyWhatIsNeeded()
+{
+    QTemporaryDir temp;
+    QVERIFY(temp.isValid());
+    QImage square(30, 30, QImage::Format_RGB32);
+    square.fill(Qt::red);
+    QVERIFY(square.save(temp.filePath("square.png")));
+    QVERIFY(writeFile(temp.filePath("tall.png"), samplePng()));
+    // A JPEG scan a scraper saved under the wrong name.
+    QVERIFY(square.scaled(20, 30).save(temp.filePath("scan.png"), "JPEG"));
+    const QString path = temp.filePath("library.json");
+    QVERIFY(writeFile(path, R"json({"collections":[{"shortname":"a","name":"Console A"}],"games":[
+        {"id":"square","title":"Paper Comet: Dusk","releaseYear":1995,"collection":"a","assets":{"boxFront":"square.png"}},
+        {"id":"tall","title":"Tall","collection":"a","assets":{"boxFront":"square.png","boxArt":"tall.png"}},
+        {"id":"scan","title":"Scan","collection":"a","assets":{"boxFront":"square.png","boxArt":"scan.png"}},
+        {"id":"own","title":"Own","collection":"a"},
+        {"id":"unknown","title":"Unknown","collection":"a"}
+    ]})json"));
+    Library library;
+    QVERIFY(library.load(path, false));
+    Covers covers(temp.filePath("config/covers"));
+    const auto shown = [&](const char* id) {
+        return QUrl(covers.posterFor(library.byId(id))).toLocalFile();
+    };
+    QVERIFY(!covers.write(library.byId("own"), samplePng()).isEmpty());
+    QCOMPARE(shown("square"), temp.filePath("square.png"));
+    QCOMPARE(shown("tall"), temp.filePath("tall.png"));
+    QCOMPARE(shown("scan"), temp.filePath("scan.png"));
+    QCOMPARE(shown("own"), QUrl(covers.urlFor(library.byId("own"))).toLocalFile());
+    QVERIFY(shown("unknown").isEmpty());
+
+    PortraitNetwork network;
+    Portraits portraits(temp.filePath("config"), &covers, &library, nullptr, &network);
+    portraits.begin();
+    QVERIFY(!portraits.busy());             // nothing leaves without a key
+    QVERIFY(!portraits.setKey("no good"));
+    QVERIFY(portraits.setKey(" 0123456789abcdef0123456789abcdef "));
+    portraits.start();
+    QTRY_VERIFY_WITH_TIMEOUT(!portraits.busy(), 5000);
+
+    // Three for the one that was found, one for the one that was not.
+    QCOMPARE(network.requests.size(), 4);
+    for (const QNetworkRequest& request : network.requests) {
+        const bool api = request.url().host() == QLatin1String("www.steamgriddb.com");
+        QCOMPARE(request.hasRawHeader("Authorization"), api);
+        QCOMPARE(request.rawHeader("User-Agent"), QByteArray("Retro"));
+    }
+    QVERIFY(shown("square").contains("/covers/portraits/"));
+    QCOMPARE(QImage(shown("square")).size(), QSize(16, 24));
+    QCOMPARE(QImage(temp.filePath("square.png")).size(), QSize(30, 30));
+    QCOMPARE(shown("tall"), temp.filePath("tall.png"));
+
+    // Neither is asked for again, in this run or the next.
+    Portraits again(temp.filePath("config"), &covers, &library, nullptr, &network);
+    QVERIFY(again.hasKey());
+    again.begin();
+    QTRY_VERIFY(!again.busy());
+    QCOMPARE(network.requests.size(), 4);
+    QCOMPARE(QFileInfo(temp.filePath("config/steamgriddb.json")).permissions()
+             & (QFile::ReadGroup | QFile::ReadOther), QFile::Permissions());
+
+    // Your own cover still comes first, and losing it brings the other back.
+    Game* game = library.byId("square");
+    const QString fetched = shown("square");
+    QVERIFY(!covers.write(game, samplePng()).isEmpty());
+    QVERIFY(shown("square") != fetched);
+    QVERIFY(covers.reset(game));
+    QCOMPARE(shown("square"), fetched);
+}
+
+void MetadataTests::portraitsStopOnRefusal()
+{
+    QTemporaryDir temp;
+    const QString path = temp.filePath("library.json");
+    QVERIFY(writeFile(path, R"json({"collections":[{"shortname":"a","name":"A"}],"games":[
+        {"id":"one","title":"One","collection":"a"}, {"id":"two","title":"Two","collection":"a"}]})json"));
+    Library library;
+    QVERIFY(library.load(path, false));
+    Covers covers(temp.filePath("config/covers"));
+    for (int status : { 401, 429 }) {
+        PortraitNetwork network;
+        network.status = status;
+        Portraits portraits(temp.filePath("config"), &covers, &library, nullptr, &network);
+        QVERIFY(portraits.setKey("0123456789abcdef0123456789abcdef"));
+        portraits.start();
+        QTRY_VERIFY(!portraits.busy());
+        QCOMPARE(network.requests.size(), 1);
+        QVERIFY(portraits.status().contains("SteamGridDB"));
+    }
+    // A refusal says nothing about the games, so none is written off.
+    QVERIFY(!QFile::exists(temp.filePath("config/portraits.json")));
+}
+
 #endif

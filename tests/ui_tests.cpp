@@ -9,6 +9,9 @@
 
 #include <QFile>
 #include <QImage>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QQmlComponent>
 #include <QScopedPointer>
 #include <QQmlApplicationEngine>
@@ -39,6 +42,8 @@ private slots:
     void shelfNavigation();
     void legacyCoverBackend();
     void coverThumbnails();
+    void posterThumbnails();
+    void largeLibrary();
     void staysOpenWhilePlaying();
     void recentlyAddedSort();
     void emulatorManagerStates();
@@ -132,6 +137,182 @@ void UiTests::coverThumbnails()
     QTest::ignoreMessage(QtWarningMsg, QRegularExpression("Could not read the cover"));
     cover->setProperty("art", QUrl::fromLocalFile(dir.filePath("gone.png")).toString());
     QTRY_VERIFY(cover->property("missing").toBool());
+}
+
+void UiTests::posterThumbnails()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const auto load = [&](const QString& name, int width) {
+        const QString url = "poster:" + QUrl::fromLocalFile(dir.filePath(name)).toString(QUrl::FullyEncoded);
+        Thumbnails thumbnails;
+        return thumbnails.load(QString::fromLatin1(QUrl::toPercentEncoding(url)), QSize(width, 0));
+    };
+    // Red with a blue border, so that a crop and a stretch both show.
+    const auto save = [&](const QString& name, QSize size, const char* format = nullptr) {
+        QImage art(size, QImage::Format_RGB32);
+        art.fill(Qt::blue);
+        const int edge = size.width() / 10;
+        for (int y = edge; y < size.height() - edge; ++y)
+            for (int x = edge; x < size.width() - edge; ++x)
+                art.setPixelColor(x, y, Qt::red);
+        return art.save(dir.filePath(name), format);
+    };
+    const auto near = [](QColor a, QColor b) {
+        return qAbs(a.red() - b.red()) < 24 && qAbs(a.green() - b.green()) < 24
+            && qAbs(a.blue() - b.blue()) < 24;
+    };
+
+    // A box scan fills the cover, whichever way it is slightly off.
+    QVERIFY(save("box.png", { 700, 1000 }));
+    QImage poster = load("box.png", 200);
+    QCOMPARE(poster.size(), QSize(200, 300));
+    QCOMPARE(poster.pixelColor(0, 0).alpha(), 0);           // rounded
+    QVERIFY(near(poster.pixelColor(100, 4), Qt::blue));
+    QVERIFY(near(poster.pixelColor(100, 150), Qt::red));
+
+    // A square one is shown whole and keeps its shape.
+    QVERIFY(save("square.png", { 500, 500 }));
+    poster = load("square.png", 200);
+    QCOMPARE(poster.size(), QSize(200, 300));
+    int first = -1, last = -1;
+    for (int y = 0; y < 300; ++y)
+        if (near(poster.pixelColor(100, y), Qt::red)) {
+            first = first < 0 ? y : first;
+            last = y;
+        }
+    int left = -1, right = -1;
+    for (int x = 0; x < 200; ++x)
+        if (near(poster.pixelColor(x, 150), Qt::red)) {
+            left = left < 0 ? x : left;
+            right = x;
+        }
+    QVERIFY(right > left && qAbs((last - first) - (right - left)) <= 3);
+    QCOMPARE(poster.pixelColor(100, 10).alpha(), 255);      // the backdrop reaches the edge
+
+    QVERIFY(save("wide.jpg", { 900, 600 }));
+    QCOMPARE(load("wide.jpg", 160).size(), QSize(160, 240));
+    // A small picture is still a full cover, and a misnamed scan is read.
+    QVERIFY(save("small.png", { 20, 30 }));
+    QCOMPARE(load("small.png", 200).size(), QSize(200, 300));
+    QVERIFY(save("scan.png", { 200, 300 }, "JPEG"));
+    QCOMPARE(load("scan.png", 200).size(), QSize(200, 300));
+    QVERIFY(load("gone.png", 200).isNull());
+}
+
+static QQuickItem* visibleGrid(QQuickItem* item)
+{
+    if (!item->isVisible())
+        return nullptr;
+    if (item->inherits("QQuickGridView"))
+        return item;
+    for (auto* child : item->childItems())
+        if (auto* found = visibleGrid(child))
+            return found;
+    return nullptr;
+}
+
+void UiTests::largeLibrary()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    QJsonArray games;
+    for (int i = 0; i < 4000; ++i)
+        games.append(QJsonObject{ { "id", QString::number(i) }, { "collection", "demo" },
+                                  { "title", QStringLiteral("Game %1").arg(i, 4, 10, QLatin1Char('0')) } });
+    QFile file(dir.filePath("library.json"));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write(QJsonDocument(QJsonObject{
+        { "collections", QJsonArray{ QJsonObject{ { "shortname", "demo" }, { "name", "Demo" } } } },
+        { "games", games } }).toJson());
+    file.close();
+
+    Api api(file.fileName(), dir.filePath("config"), {}, false);
+    registerRetroTypes();
+    QStringList errors;
+    QQmlApplicationEngine engine;
+    addCoverProvider(engine);
+    connect(&engine, &QQmlEngine::warnings, this, [&errors](const QList<QQmlError>& warnings) {
+        for (const QQmlError& warning : warnings)
+            errors.append(warning.toString());
+    });
+    engine.rootContext()->setContextProperty("api", &api);
+    engine.rootContext()->setContextProperty("screenshotPath", QString());
+    engine.load(QUrl::fromLocalFile(QStringLiteral(RETRO_TEST_QML_DIR "/Main.qml")));
+    QVERIFY2(!engine.rootObjects().isEmpty(), qPrintable(errors.join('\n')));
+    auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+    window->resize(1600, 900);
+    QVERIFY(QTest::qWaitForWindowActive(window));
+    auto* shell = window->contentItem()->childItems().value(0);
+    QTest::keyClick(window, Qt::Key_E);
+    QQuickItem* grid = nullptr;
+    QTRY_VERIFY((grid = visibleGrid(shell)));
+    QTRY_COMPARE(grid->property("count").toInt(), 4000);
+
+    const auto number = [&](const char* name) { return grid->property(name).toReal(); };
+    // The selected cover, wholly in view, and still showing its own game.
+    const auto currentInView = [&] {
+        auto* item = grid->property("currentItem").value<QQuickItem*>();
+        if (!item || !visibleText(item, QStringLiteral("Game %1").arg(int(number("currentIndex")), 4, 10, QLatin1Char('0'))))
+            return false;
+        return item->y() >= number("contentY") - 1
+            && item->y() + item->height() <= number("contentY") + grid->height() + 1;
+    };
+    const auto delegates = [&] {
+        return grid->property("contentItem").value<QQuickItem*>()->childItems().size();
+    };
+    QCOMPARE(qRound(number("tileW") * 1.5 + 25 * 900 / 1080.0) + number("gap"), number("cellHeight"));
+    QVERIFY(grid->height() / number("cellHeight") > 3.6 && grid->height() / number("cellHeight") < 4.6);
+
+    const int columns = int(number("columns"));
+    for (int i = 0; i < 12; ++i)
+        QTest::keyClick(window, Qt::Key_Down);
+    QCOMPARE(int(number("currentIndex")), 12 * columns);
+    QTRY_VERIFY(currentInView());
+    for (int i = 0; i < 30; ++i) {
+        QTest::keyClick(window, Qt::Key_PageDown);
+        QTest::qWait(15);
+    }
+    QTRY_VERIFY(currentInView());
+    QVERIFY(delegates() < 20 * columns);
+    QTest::keyClick(window, Qt::Key_End);
+    QTRY_VERIFY(currentInView());
+    QCOMPARE(int(number("currentIndex")), 3999);
+    QTest::keyClick(window, Qt::Key_Home);
+    QTRY_VERIFY(currentInView());
+
+    // Pointing at a row that is cut off selects from it without moving it.
+    QTest::qWait(200);
+    grid->setProperty("contentY", number("cellHeight") / 2);
+    QTest::qWait(50);
+    const qreal before = number("contentY");
+    const QPoint top = grid->mapToScene(QPointF(number("cellWidth") * 2.5, 12)).toPoint();
+    QTest::mouseMove(window, top);
+    QTest::mouseMove(window, top + QPoint(3, 0));
+    QTRY_COMPARE(int(number("currentIndex")), 2);
+    QTest::qWait(200);
+    QCOMPARE(number("contentY"), before);
+    // Keys take over from a pointer that is only lying there.
+    for (int i = 0; i < 6; ++i)
+        QTest::keyClick(window, Qt::Key_Down);
+    QTest::qWait(250);
+    QCOMPARE(int(number("currentIndex")), 2 + 6 * columns);
+    QVERIFY(currentInView());
+
+    // The size setting changes the columns, holds your place and is kept.
+    QTest::keyClick(window, Qt::Key_Plus);
+    QTest::keyClick(window, Qt::Key_Plus);
+    QTest::keyClick(window, Qt::Key_Plus);
+    QTRY_VERIFY(number("columns") < columns);
+    QCOMPARE(shell->property("coverSize").toInt(), 4);
+    QTRY_VERIFY(currentInView());
+    for (int i = 0; i < 6; ++i)
+        QTest::keyClick(window, Qt::Key_Minus);
+    QTRY_VERIFY(number("columns") > columns);
+    QCOMPARE(shell->property("coverSize").toInt(), 0);
+    QTRY_VERIFY(currentInView());
+    QCOMPARE(qobject_cast<Memory*>(api.memoryObject())->get("coverSize").toInt(), 0);
+    QVERIFY2(errors.isEmpty(), qPrintable(errors.join('\n')));
 }
 
 void UiTests::legacyCoverBackend()

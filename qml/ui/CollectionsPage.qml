@@ -51,7 +51,7 @@ FocusScope {
         visible: api.catalogue.loaded
         boundsBehavior: Flickable.StopAtBounds
         cellWidth: Math.floor(width / Math.max(1, Math.floor(width / (330 * root.scale_))))
-        cellHeight: 112 * root.scale_
+        cellHeight: 162 * root.scale_
         model: api.catalogue.franchises
 
         delegate: Item {
@@ -70,26 +70,20 @@ FocusScope {
                 Behavior on color { ColorAnimation { duration: T.anim.fast } }
                 Behavior on border.color { ColorAnimation { duration: T.anim.fast } }
 
-                Rectangle {
+                PosterArt {
                     id: art
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.leftMargin: 12 * root.scale_
-                    width: 68 * root.scale_
-                    height: width
-                    radius: T.metric.cardRadius * root.scale_
-                    color: T.color.groundDeep
-                    clip: true
-
-                    CoverArt {
-                        anchors.fill: parent
-                        art: modelData.cover
-                    }
+                    width: Math.round(84 * root.scale_)
+                    scale_: root.scale_
+                    art: modelData.cover
+                    title: modelData.name
                 }
 
                 Column {
                     anchors.left: art.right
-                    anchors.leftMargin: 13 * root.scale_
+                    anchors.leftMargin: 16 * root.scale_
                     anchors.right: parent.right
                     anchors.rightMargin: 14 * root.scale_
                     anchors.verticalCenter: parent.verticalCenter

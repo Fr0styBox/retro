@@ -163,10 +163,8 @@ FocusScope {
 
     readonly property real measure: 640 * scale_      // comfortable text width
 
-    // The cover here follows the same measured shape as the grid tiles,
-    // so a landscape SNES box is not stretched into a portrait frame.
-    readonly property real coverRatio:
-        (game && game.collection) ? game.collection.ratio : T.metric.coverRatio
+    readonly property real coverRatio: T.metric.posterRatio
+    readonly property string coverUrl: covers ? covers.posterFor(game) : _asset("boxFront")
 
     readonly property string systemName:
         (game && game.collection) ? game.collection.name : ""
@@ -253,32 +251,24 @@ FocusScope {
         return (game && game.assets) ? String(game.assets[name] || "") : ""
     }
 
+    // Which picture the cover was drawn from.
+    readonly property string coverKind:
+        coverUrl === "" ? "none"
+      : covers && covers.hasOverride(game) ? "own"
+      : coverUrl.indexOf("/portraits/") !== -1 ? "fetched"
+      : coverUrl === (_asset("boxArt") || coverUrl)
+        && (_asset("boxArt") !== "" || coverUrl !== _asset("boxFront")) ? "box" : "front"
+
     // Empty when there is no scan, or when the scan IS the cover on
     // show — printing the same picture twice says nothing.
-    readonly property string boxArtUrl: {
-        var box = _asset("boxArt") || (game && game.legacyScan) || ""
-        if (box === "")
-            return ""
-        var shown = (covers ? covers.urlFor(game) : "")
-        if (shown === "" && game && game.assets)
-            shown = String(game.assets.boxFront || "")
-        if (shown.split("?")[0] === box)
-            return ""
-        return box
-    }
+    readonly property string boxArtUrl:
+        coverKind === "box" ? "" : _asset("boxArt") || (game && game.legacyScan) || ""
 
-    // Name the left cover for what it actually is, so a hand-set one is
-    // not quietly passed off as iiDB's work.
-    readonly property string coverLabel: {
-        var shown = covers ? covers.urlFor(game) : ""
-        if (shown === "" && game && game.assets)
-            shown = String(game.assets.boxFront || "")
-        if ((covers && covers.hasOverride(game)) || shown.indexOf("custom.png") !== -1)
-            return "YOUR COVER"
-        if (shown.indexOf("iisuBoxart.png") !== -1)
-            return "iiSU COVER"
-        return "COVER"
-    }
+    readonly property string coverLabel:
+        coverKind === "own" || coverUrl.indexOf("custom.png") !== -1 ? "YOUR COVER"
+      : coverKind === "fetched" ? "STEAMGRIDDB COVER"
+      : coverKind === "box" ? "ORIGINAL BOX"
+      : coverUrl.indexOf("iisuBoxart.png") !== -1 ? "iiSU COVER" : "COVER"
 
     property int lightboxIndex: -1
     property string lightboxUrl: ""
@@ -428,18 +418,18 @@ FocusScope {
                         spread: 0.1
                         color: T.color.shadow
                         opacity: 0.6
-                        cornerRadius: T.metric.cardRadius * root.scale_ + glowRadius
+                        cornerRadius: coverArt.radius + glowRadius
                     }
 
-                    Poster {
+                    PosterArt {
                         id: coverArt
                         anchors.top: parent.top
                         anchors.left: parent.left
                         width: cover.artWidth
-                        height: cover.artHeight
-                        game: root.game
                         scale_: root.scale_
-                        covers: root.covers
+                        art: root.coverUrl
+                        title: root.game ? root.game.title : ""
+                        detail: root.systemName
                     }
 
                     Text {

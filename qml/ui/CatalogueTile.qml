@@ -3,7 +3,7 @@ import "../js/Theme.js" as T
 
 // One release in the catalogue, owned or not.
 //
-// The same squircle cover the shelf uses, so a collection reads as
+// The same 2:3 cover the library uses, so a collection reads as
 // part of the same product. What it adds is the distinction the shelf
 // never needs: a game you do not have is dimmed and desaturated, and
 // says so.
@@ -20,55 +20,42 @@ Item {
 
     readonly property bool owned: entry ? entry.owned === true : false
 
-    Rectangle {
+    readonly property bool wished: entry ? entry.wishlisted === true : false
+
+    // The grid reuses these; an open menu must not follow to another entry.
+    onEntryChanged: menu.visible = false
+
+    Item {
         id: card
         anchors.fill: parent
-        anchors.margins: 6 * root.scale_
-        radius: T.metric.cardRadius * root.scale_
-        color: mouse.containsMouse ? T.color.surfaceUp : T.color.glassSoft
-        border.width: 1
-        border.color: mouse.containsMouse || root.selected ? T.color.accent
-                    : root.owned ? T.color.line : T.color.lineSoft
-        Behavior on color { ColorAnimation { duration: T.anim.fast } }
-        Behavior on border.color { ColorAnimation { duration: T.anim.fast } }
+        anchors.margins: Math.round(T.metric.gap * root.scale_) / 2
+        anchors.topMargin: 5 * root.scale_
 
-        Rectangle {
+        MouseArea {
+            id: mouse
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            cursorShape: Qt.PointingHandCursor
+            onClicked: function(event) {
+                if (event.button === Qt.RightButton)
+                    menu.visible = !menu.visible
+                else
+                    root.activated(root.entry)
+            }
+        }
+
+        PosterFrame {
             id: art
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.margins: 7 * root.scale_
-            height: width
-            radius: T.metric.cardRadius * root.scale_
-            color: T.color.groundDeep
-            clip: true
-
-            Item {
-                anchors.fill: parent
-                // A missing game is present but not yours, and the
-                // grid should say which at a glance rather than on
-                // reading the label.
-                opacity: root.owned ? 1 : 0.34
-                Behavior on opacity { NumberAnimation { duration: T.anim.fast } }
-
-                CoverArt {
-                    id: cover
-                    anchors.fill: parent
-                    art: root.entry ? root.entry.cover : ""
-                }
-            }
-
-            Text {
-                anchors.centerIn: parent
-                visible: cover.missing
-                textFormat: Text.PlainText
-                text: root.entry ? root.entry.name.substring(0, 2).toUpperCase() : ""
-                font.family: T.font.display
-                font.pixelSize: T.size.large * root.scale_
-                font.weight: Font.Bold
-                color: T.color.textDim
-                opacity: 0.5
-            }
+            width: parent.width
+            scale_: root.scale_
+            selected: root.selected
+            hovered: mouse.containsMouse
+            // A missing game is present but not yours, and the grid should
+            // say which at a glance rather than on reading the label.
+            dimmed: !root.owned
+            art: root.entry ? root.entry.cover : ""
+            title: root.entry ? root.entry.name : ""
 
             // Owned: a tick, matching the shelf's completed mark.
             Rectangle {
@@ -91,27 +78,28 @@ Item {
 
             // Wanted: a star you can toggle without leaving the grid.
             Rectangle {
-                visible: !root.owned && (mouse.containsMouse
-                         || (root.entry && root.entry.wishlisted))
+                visible: !root.owned && (mouse.containsMouse || star.containsMouse || root.wished)
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.margins: 5 * root.scale_
                 width: 19 * root.scale_
                 height: width
                 radius: width / 2
-                color: (root.entry && root.entry.wishlisted)
+                color: root.wished
                        ? T.color.gold : T.color.groundDeep
-                opacity: (root.entry && root.entry.wishlisted) ? 1 : 0.72
+                opacity: root.wished ? 1 : 0.72
 
                 Text {
                     anchors.centerIn: parent
                     text: "★"
                     font.pixelSize: 10 * root.scale_
-                    color: (root.entry && root.entry.wishlisted)
+                    color: root.wished
                            ? T.color.groundDeep : T.color.text
                 }
                 MouseArea {
+                    id: star
                     anchors.fill: parent
+                    anchors.margins: -4 * root.scale_
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: root.wishlistToggled(root.entry)
@@ -123,9 +111,7 @@ Item {
             anchors.top: art.bottom
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.topMargin: 6 * root.scale_
-            anchors.leftMargin: 9 * root.scale_
-            anchors.rightMargin: 9 * root.scale_
+            anchors.topMargin: 9 * root.scale_
             spacing: 1
 
             Text {
@@ -160,20 +146,6 @@ Item {
                 font.pixelSize: 9.5 * root.scale_
                 color: T.color.textDim
                 elide: Text.ElideRight
-            }
-        }
-
-        MouseArea {
-            id: mouse
-            anchors.fill: parent
-            hoverEnabled: true
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
-            cursorShape: Qt.PointingHandCursor
-            onClicked: {
-                if (mouse.button === Qt.RightButton)
-                    menu.visible = !menu.visible
-                else
-                    root.activated(root.entry)
             }
         }
 

@@ -12,6 +12,7 @@ class Memory;
 class Keys;
 class Covers;
 class IiDB;
+class Portraits;
 class Gamepad;
 class Catalogue;
 class Game;
@@ -29,6 +30,7 @@ class Api : public QObject {
     Q_PROPERTY(QObject* memory READ memoryObject CONSTANT)
     Q_PROPERTY(QObject* covers READ coversObject CONSTANT)
     Q_PROPERTY(QObject* iidb READ iidbObject CONSTANT)
+    Q_PROPERTY(QObject* portraits READ portraitsObject CONSTANT)
     Q_PROPERTY(QObject* pad READ padObject CONSTANT)
     Q_PROPERTY(QObject* catalogue READ catalogueObject CONSTANT)
     Q_PROPERTY(QObject* emulators READ emulatorsObject CONSTANT)
@@ -54,6 +56,7 @@ public:
     QObject* memoryObject() const;
     QObject* coversObject() const;
     QObject* iidbObject() const;
+    QObject* portraitsObject() const;
     QObject* padObject() const;
     QObject* catalogueObject() const;
     QObject* emulatorsObject() const;
@@ -66,6 +69,7 @@ public:
     qint64 playTimeTotal() const;
 
     Library* library() const { return m_library; }
+    Portraits* portraits() const { return m_portraits; }
     Emulators::Manager* emulators() const { return m_emulators; }
     void setWindow(QQuickWindow* window);
     void saveState();
@@ -110,6 +114,7 @@ private:
     Keys* m_keys = nullptr;
     Covers* m_covers = nullptr;
     IiDB* m_iidb = nullptr;
+    Portraits* m_portraits = nullptr;
     Gamepad* m_gamepad = nullptr;
     Catalogue* m_catalogue = nullptr;
     Emulators::Manager* m_emulators = nullptr;

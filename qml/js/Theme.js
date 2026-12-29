@@ -107,38 +107,35 @@ var metric = {
     topbarH:     64,
     dockH:       62,
     pad:         18,
-    // Room between tiles. The reference packs them tight; at that
-    // spacing a wall of box art reads as one busy texture rather than
-    // as a shelf of individual games. Widening the gap also drops the
-    // grid by a column, which makes each tile slightly LARGER rather
-    // than smaller — the covers gain room twice over.
-    gap:         20,
+    // Room between covers.
+    gap:         18,
     pillH:       38,
     pillRadius:  19,
     panelRadius: 18,
 
-    // Tiles are SQUARE. The reference uses square icons; portrait box art
-    // is centre-cropped to fit, which is what iiSU does with box art too.
-    // Target tile AREA, which sets how many columns fit and therefore
-    // how many rows do. 132 left five rows on a 1440p screen; 124 fits
-    // a sixth, at the cost of the covers being about a tenth smaller
-    // and the grid gaining a column.
-    tile:        124,
-    // The corner the covers themselves are drawn with: measured off the
-    // iiSU box arts, whose outer radius is 70px on a 1024px square. The
-    // tile used to round at ~22%, three times rounder than the art, so
-    // its clip cut straight through each cover's frame and corner badge
-    // and the selection ring traced a shape the artwork did not have.
-    artCorner:   0.068,
-    tileRadius:  30,     // ceiling, for a tile large enough to need one
-    ratio:       1.0,
-
-    // The detail page still shows box art at its true portrait ratio;
-    // only the home-screen grid is square.
-    coverRatio:  1.4,
+    // Every cover is 2:3. Height over width, and the corner as a share of
+    // the width: Thumbnails.h draws covers with the same one.
+    posterRatio:  1.5,
+    posterCorner: 0.045,
+    caption:      25,     // the line of text under a cover
     cardRadius:  14,
     radius:      12,
     topbarHeight: 64
+}
+
+// How wide a cover aims to be, smallest to largest. The middle one puts
+// about four rows on a 1440p screen.
+var coverSizes = [100, 116, 132, 158, 192]
+var coverSizeNames = ["Smallest", "Small", "Medium", "Large", "Largest"]
+var coverSizeDefault = 2
+
+// How many covers share a row, and how wide that makes each one. They
+// stretch or shrink a little so that the row is always full.
+function columnsFor(width, tile, gap) {
+    return Math.max(1, Math.round((width + gap) / (tile + gap)))
+}
+function tileFor(width, tile, gap) {
+    return Math.max(1, Math.floor((width + gap) / columnsFor(width, tile, gap)) - gap)
 }
 
 var anim = {

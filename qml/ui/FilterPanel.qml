@@ -31,6 +31,12 @@ FocusScope {
     signal changed()
     signal platformPicked(string shortName)
 
+    // How the covers look. Not a filter, so not counted as one.
+    property int coverSize: T.coverSizeDefault
+    property bool canFetchCovers: false
+    signal coverSizePicked(int size)
+    signal portraitsRequested()
+
     // ── option lists, counted from the current source ────────────────
     property var genreOpts: []
     property var decadeOpts: []
@@ -274,6 +280,45 @@ FocusScope {
                                     root.changed()
                                 })
                             }
+                        }
+                    }
+                }
+            }
+
+            // covers
+            Column {
+                width: parent.width
+                spacing: 7 * root.scale_
+                Text {
+                    text: "COVERS"
+                    font.family: T.font.ui
+                    font.pixelSize: 9 * root.scale_
+                    font.weight: Font.Bold
+                    font.letterSpacing: 1.2 * root.scale_
+                    color: T.color.textDim
+                }
+                Flow {
+                    width: parent.width
+                    spacing: 6 * root.scale_
+                    Repeater {
+                        model: T.coverSizeNames
+                        Loader {
+                            sourceComponent: chip
+                            onLoaded: {
+                                const size = index
+                                item.label = modelData
+                                item.on = Qt.binding(function () { return root.coverSize === size })
+                                item.picked.connect(function () { root.coverSizePicked(size) })
+                            }
+                        }
+                    }
+                    Loader {
+                        sourceComponent: chip
+                        active: root.canFetchCovers
+                        visible: active
+                        onLoaded: {
+                            item.label = "Portrait covers…"
+                            item.picked.connect(function () { root.portraitsRequested() })
                         }
                     }
                 }

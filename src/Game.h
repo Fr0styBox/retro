@@ -97,6 +97,7 @@ public:
     const QStringList& launchCommand() const { return m_launchCommand; }
     void setLaunchCommand(const QStringList& command) { m_launchCommand = command; }
     QString legacyScan() const;
+    QString legacyScanPath() const { return m_legacyScan; }
     QVariantMap assets() const  { return m_assets; }
     Collection* collection() const { return m_collection; }
     QString blocked() const     { return m_blocked; }

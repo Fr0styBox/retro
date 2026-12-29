@@ -8,6 +8,8 @@ Flickable {
 
     property real scale_: 1.0
     property var covers: null
+    property real tile: T.coverSizes[T.coverSizeDefault]
+    property real sideMargin: 0       // inside, so a lifted cover is not cut off
     property var currentGame: null     // played, not finished
     property var recentModel: null     // played, newest first
     property var addedModel: null      // every game, newest ROM first
@@ -83,7 +85,8 @@ Flickable {
 
     Column {
         id: column
-        width: root.width
+        x: root.sideMargin
+        width: root.width - 2 * x
         spacing: 22 * root.scale_
 
         HomeStats {
@@ -291,7 +294,7 @@ Flickable {
             // row starts after it rather than repeating it a hand's
             // width lower.
             startIndex: root.currentGame ? 1 : 0
-            maxItems: 3
+            tile: root.tile
             title: "CONTINUE PLAYING"
             hint: "click to resume"
             onLaunchRequested: function(game) { root.launchRequested(game) }
@@ -306,7 +309,7 @@ Flickable {
             scale_: root.scale_
             covers: root.covers
             model: root.addedModel
-            maxItems: 5
+            tile: root.tile
             title: "RECENTLY ADDED"
             hint: "newest first"
             meta: "added"

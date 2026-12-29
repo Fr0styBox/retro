@@ -26,7 +26,7 @@ Item {
 
     readonly property string brandForGlyph: "glyph"
 
-    implicitHeight: 64 * scale_
+    implicitHeight: 58 * scale_
 
     Row {
         anchors.verticalCenter: parent.verticalCenter
@@ -36,7 +36,7 @@ Item {
         // ── console icon, or the generated mark ──────────────────────
         ConsoleMark {
             anchors.verticalCenter: parent.verticalCenter
-            width: 52 * root.scale_
+            width: 46 * root.scale_
             height: width
             scale_: root.scale_
             abbr: root.badge.abbr

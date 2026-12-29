@@ -14,7 +14,7 @@ Security fixes target the current `main` branch and the 1.0.x release series.
 
 Native library settings select local executables and arguments. Keep that file under your control. Use `--trust-legacy-launch` only with a legacy export you generated and inspected. Any executable selected by either configuration runs with your account permissions.
 
-Retro reads the configured ROM directories and artwork folders, and writes progress and cover selections under its XDG configuration directory. Emulators manage their own save locations. The iiDB cover picker sends your search queries and image requests to iiDB when you use it. The API key stays in memory for the current Retro session.
+Retro reads the configured ROM directories and artwork folders, and writes progress and cover selections under its XDG configuration directory. Emulators manage their own save locations. The iiDB cover picker sends your search queries and image requests to iiDB when you use it. The API key stays in memory for the current Retro session. If you add a SteamGridDB key, Retro sends SteamGridDB the names of games without portrait artwork and stores that key in its configuration directory, readable only by your user.
 
 ### Emulators
 

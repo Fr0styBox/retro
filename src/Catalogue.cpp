@@ -108,13 +108,10 @@ CatalogueEntry::CatalogueEntry(const QJsonObject& j, const QString& franchise,
 QString CatalogueEntry::cover() const
 {
     if (m_match && owned()) {
-        const QString custom = m_covers ? m_covers->urlFor(m_match) : QString();
-        if (!custom.isEmpty())
-            return custom;
-        const QVariantMap a = m_match->assets();
-        const QString local = a.value(QStringLiteral("boxFront")).toString();
-        if (!local.isEmpty())
-            return local;
+        const QString own = m_covers ? m_covers->posterFor(m_match)
+            : m_match->assets().value(QStringLiteral("boxFront")).toString();
+        if (!own.isEmpty())
+            return own;
     }
     return m_localCover;
 }

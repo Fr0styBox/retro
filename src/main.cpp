@@ -2,6 +2,7 @@
 #include "Check.h"
 #include "Frontend.h"
 #include "Library.h"
+#include "Portraits.h"
 #include "emulators/Manager.h"
 
 #include <QGuiApplication>
@@ -250,8 +251,10 @@ int main(int argc, char* argv[])
     // A screenshot shows what is there without asking the network.
     if (parser.isSet(shotOpt))
         api.emulators()->refresh();
-    else
+    else {
         api.emulators()->begin();
+        api.portraits()->begin();
+    }
 
     auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
     if (window) {

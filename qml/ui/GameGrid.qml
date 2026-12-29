@@ -1,19 +1,17 @@
 import QtQuick
 import "../js/Theme.js" as T
 
-// Square-tile grid over the blurred artwork. Column count follows the
-// available width, so the same theme fills 1440p without a dead gutter.
+// The library: rows of covers that fill the width.
 FocusScope {
     id: root
 
     property real scale_: 1.0
     property var model: null
-
-    // Height / width of this console's box art. 1.0 for the Game Boy
-    // family, ~1.40 for GameCube and Mega Drive, ~0.70 for the landscape
-    // US SNES and N64 boxes. Measured, not assumed.
-    property real tileRatio: 1.0
     property var covers: null
+    property real tile: T.coverSizes[T.coverSizeDefault]
+    // Name the console beside each game, when there is more than one.
+    property bool mixed: false
+    property real sideMargin: 0       // to the first and last cover
     property alias currentIndex: grid.currentIndex
     readonly property int count: grid.count
 
@@ -28,133 +26,143 @@ FocusScope {
         return root.model.get(grid.currentIndex)
     }
 
+    function restart() {
+        grid.currentIndex = 0
+        scroll.stop()
+        grid.contentY = grid.top_
+    }
+
     GridView {
         id: grid
         anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: parent.right
-
-        // Whole rows only. Snapping lines the TOP of the view up with a
-        // row, which leaves the bottom edge to slice whichever row it
-        // lands in — so the viewport itself is trimmed to a multiple of
-        // the cell height and the last row visible is always a complete
-        // one. The remainder becomes padding above the hint bar.
-        readonly property int rowsFit:
-            Math.max(1, Math.floor((root.height - topMargin) / cellHeight))
-        height: Math.min(root.height, topMargin + rowsFit * cellHeight)
-
+        anchors.bottom: parent.bottom
+        // Each cell carries half a gap on either side of its cover, which is
+        // also what a raised one at the edge needs.
+        x: root.sideMargin - gap / 2
+        width: columns * cellWidth
         focus: true
         clip: true
         model: root.model
         boundsBehavior: Flickable.StopAtBounds
-        // Settle on a row boundary rather than wherever the flick ran
-        // out. Without this the grid rests mid-row and the bottom of
-        // the viewport slices the covers in half.
-        snapMode: GridView.SnapToRow
-        cacheBuffer: cellHeight * 3
+        reuseItems: true
+        cacheBuffer: cellHeight * 2
         currentIndex: 0
 
         readonly property int gap: Math.round(T.metric.gap * root.scale_)
-
-        // Keep roughly constant tile AREA across consoles, so a landscape
-        // SNES box and a tall GameCube case feel equally weighted instead
-        // of the wide ones dominating the grid.
-        readonly property real targetArea: Math.pow(T.metric.tile * root.scale_, 2)
-        readonly property int minTile: Math.round(Math.sqrt(targetArea / Math.max(0.55, root.tileRatio)))
-
-        // Pick the column count, rather than deriving it from the target
-        // tile size alone.
-        //
-        // Taking the first count that fits left the height to chance:
-        // whatever was left over after whole rows — up to most of a row
-        // — sat at the bottom as dead space. One column more or less
-        // changes the tile size by a few percent and can be the
-        // difference between five rows and six, so this tries every
-        // count whose tiles stay near the designed size and keeps the
-        // one that shows the most rows, largest tiles breaking a tie.
-        // How far the tile may stray from its designed size to make the
-        // rows come out even. A wide band lets this shrink the covers a
-        // long way to buy one more row, which is a bad trade; ±10% is
-        // enough to absorb the remainder without the grid visibly
-        // changing scale.
-        readonly property int smallestTile: Math.round(minTile * 0.88)
-        readonly property int largestTile:  Math.round(minTile * 1.08)
-
-        readonly property int columns: {
-            var usableH = root.height - topMargin
-            var bestC = Math.max(1, Math.floor((width - gap) / (minTile + gap)))
-            var bestRows = -1, bestW = -1
-            for (var c = 1; c <= 40; c++) {
-                var tw = Math.floor((width - gap * (c + 1)) / c)
-                if (tw < smallestTile)
-                    break                      // narrower still, from here on
-                if (tw > largestTile)
-                    continue                   // too few columns to consider
-                var th = Math.max(1, Math.round(tw * root.tileRatio))
-                var rows = Math.floor(usableH / (th + gap))
-                if (rows < 1)
-                    continue
-                if (rows > bestRows || (rows === bestRows && tw > bestW)) {
-                    bestRows = rows; bestW = tw; bestC = c
-                }
-            }
-            return bestC
-        }
-        readonly property int tileW: Math.floor((width - gap * (columns + 1)) / columns)
-        readonly property int tileH: Math.max(1, Math.round(tileW * root.tileRatio))
+        readonly property real room: root.width - 2 * root.sideMargin
+        readonly property int columns: T.columnsFor(room, root.tile * root.scale_, gap)
+        readonly property int tileW: T.tileFor(room, root.tile * root.scale_, gap)
 
         cellWidth: tileW + gap
-        cellHeight: tileH + gap
+        cellHeight: Math.round(tileW * T.metric.posterRatio + T.metric.caption * root.scale_) + gap
 
-        // Each cell already carries half a gap on either side of its tile;
-        // a full one here would push the last column off the row.
-        leftMargin: gap / 2
-        rightMargin: gap / 2
-        topMargin: gap
-        bottomMargin: gap
+        topMargin: Math.round(8 * root.scale_)
+        bottomMargin: 0
 
         flickDeceleration: 4200
-        maximumFlickVelocity: 5000
-        // Matches the gamepad's fastest repeat (see kMove in
-        // Gamepad.cpp). Any slower and holding a direction leaves the
-        // cursor trailing the selection and still drifting after you
-        // let go.
-        highlightMoveDuration: 90
+        maximumFlickVelocity: 6000
+
+        // Pointing at a cover selects it but must not move the page, which
+        // is what following the highlight would do to a row that is only
+        // partly in view. So keys scroll, and the pointer does not.
+        highlightFollowsCurrentItem: false
+        property bool byPointer: false
+        property bool byKeys: false
+        property real pointerX: -1
+        property real pointerY: -1
+
+        readonly property real top_: originY - topMargin
+        readonly property real bottom_: Math.max(top_, originY + contentHeight + bottomMargin - height)
+
+        function reveal(animated) {
+            if (count === 0 || currentIndex < 0)
+                return
+            const row = originY + Math.floor(currentIndex / columns) * cellHeight
+            const from = scroll.running ? scroll.to : contentY
+            let to = from
+            if (row - topMargin < from)
+                to = row - topMargin
+            else if (row + cellHeight > from + height)
+                to = row + cellHeight - height
+            to = Math.max(top_, Math.min(to, bottom_))
+            if (to === from)
+                return
+            scroll.stop()
+            if (animated) {
+                scroll.to = to
+                scroll.start()
+            } else {
+                contentY = to
+            }
+        }
+        NumberAnimation {
+            id: scroll
+            target: grid
+            property: "contentY"
+            // Close to the gamepad's fastest repeat (see kMove in
+            // Gamepad.cpp), so the page keeps up with a held direction.
+            duration: 130
+            easing.type: Easing.OutQuad
+        }
+        onMovementStarted: scroll.stop()
+        onColumnsChanged: Qt.callLater(reveal, false)
+        onCellHeightChanged: Qt.callLater(reveal, false)
+        onCurrentIndexChanged: {
+            if (!byPointer)
+                reveal(true)
+            root.hovered(root.currentGame())
+        }
 
         delegate: Item {
+            id: cell
+            required property var modelData
+            required property int index
             width: grid.cellWidth
             height: grid.cellHeight
-
-            // Attached properties resolve only on the delegate root.
-            readonly property bool isCurrent: GridView.isCurrentItem
+            z: card.z
 
             GameCard {
+                id: card
+                x: grid.gap / 2
                 width: grid.tileW
-                height: grid.tileH
-                anchors.centerIn: parent
-                game: modelData
+                height: implicitHeight
+                game: cell.modelData
                 scale_: root.scale_
-                selected: isCurrent
+                selected: cell.GridView.isCurrentItem
+                pointed: !grid.byKeys
                 covers: root.covers
+                tag: root.mixed && game && game.collection ? game.collection.abbr || "" : ""
 
-                onActivated: root.launchRequested(modelData)
+                onActivated: root.launchRequested(cell.modelData)
                 onDetailsRequested: {
-                    grid.currentIndex = index
-                    root.detailsRequested(modelData)
+                    grid.point(cell.index)
+                    root.detailsRequested(cell.modelData)
                 }
-                onHoverEntered: {
-                    grid.currentIndex = index
-                    root.hovered(modelData)
+                onPointerMoved: function(x, y) {
+                    // Covers sliding under a resting pointer are not the
+                    // pointer moving.
+                    if (grid.byKeys && x === grid.pointerX && y === grid.pointerY)
+                        return
+                    grid.pointerX = x
+                    grid.pointerY = y
+                    grid.byKeys = false
+                    grid.point(cell.index)
                 }
             }
         }
 
-        onCurrentIndexChanged: root.hovered(root.currentGame())
+        function point(index) {
+            byPointer = true
+            currentIndex = index
+            byPointer = false
+        }
 
         keyNavigationEnabled: true
         keyNavigationWraps: false
+        readonly property int page: columns * Math.max(1, Math.floor(height / cellHeight))
 
         Keys.onPressed: function(event) {
+            byKeys = true
             if (api.keys.isAccept(event) && !event.isAutoRepeat) {
                 event.accepted = true
                 var g = root.currentGame()
@@ -169,12 +177,12 @@ FocusScope {
             }
             if (api.keys.isPageUp(event)) {
                 event.accepted = true
-                grid.currentIndex = Math.max(0, grid.currentIndex - grid.columns * 4)
+                grid.currentIndex = Math.max(0, grid.currentIndex - grid.page)
                 return
             }
             if (api.keys.isPageDown(event)) {
                 event.accepted = true
-                grid.currentIndex = Math.min(grid.count - 1, grid.currentIndex + grid.columns * 4)
+                grid.currentIndex = Math.min(grid.count - 1, grid.currentIndex + grid.page)
                 return
             }
             if (event.key === Qt.Key_Home) {
@@ -187,34 +195,6 @@ FocusScope {
                 grid.currentIndex = grid.count - 1
                 return
             }
-        }
-
-    }
-
-    // Slim glass scrollbar — a desktop affordance the handheld has no
-    // need for. Fades in while scrolling or hovering.
-    //
-    // A sibling of the view, not a child: anything declared inside a
-    // Flickable is parented into its content item, so it scrolled with
-    // the grid and its own geometry fed back into the content extents
-    // that position it — a loop Qt reported the moment the view's
-    // height stopped being a constant.
-    Rectangle {
-        anchors.right: grid.right
-        anchors.rightMargin: 4 * root.scale_
-        width: 5 * root.scale_
-        radius: width / 2
-        color: T.color.text
-        visible: grid.visibleArea.heightRatio < 1
-        // Track measured against the component, not the view: the view's
-        // own height is a binding that reads this same component's
-        // height, and reading it back here closes a loop Qt refuses.
-        // The two differ by under a row's worth of padding anyway.
-        y: grid.y + grid.visibleArea.yPosition * root.height
-        height: Math.max(32 * root.scale_, grid.visibleArea.heightRatio * root.height)
-        opacity: grid.moving ? 0.5 : 0.2
-        Behavior on opacity {
-            NumberAnimation { duration: T.anim.slow }
         }
     }
 

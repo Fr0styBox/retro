@@ -2,6 +2,7 @@
 
 #include <QFile>
 #include <QFileInfo>
+#include <QSize>
 
 namespace Artwork {
 
@@ -33,6 +34,28 @@ inline bool isRasterFile(const QFileInfo& info)
     if (suffix == QLatin1String("avif"))
         return header.mid(4, 8) == "ftypavif" || header.mid(4, 8) == "ftypavis";
     return false;
+}
+
+// Some scrapers saved JPEG scans under a .png name. Such a file is only
+// ever given to the JPEG decoder by name, never to one Qt picks.
+inline bool isMisnamedJpeg(const QFileInfo& info)
+{
+    QFile file(info.filePath());
+    return info.isFile() && info.size() <= maxInputBytes
+        && info.suffix().compare(QLatin1String("png"), Qt::CaseInsensitive) == 0
+        && file.open(QIODevice::ReadOnly) && file.read(3) == QByteArray::fromHex("ffd8ff");
+}
+
+// Covers are shown at 2:3. Art close to that is trimmed to it; anything
+// else would lose too much and is placed on the cover whole.
+inline constexpr double posterRatio = 2.0 / 3.0;
+
+inline bool fitsPoster(const QSize& size)
+{
+    if (size.isEmpty())
+        return false;
+    const double ratio = double(size.width()) / size.height();
+    return ratio >= posterRatio * 0.85 && ratio <= posterRatio / 0.85;
 }
 
 } // namespace Artwork
