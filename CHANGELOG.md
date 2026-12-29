@@ -8,9 +8,9 @@
 - **Play without writing a command.** A console with a known ID uses its emulator automatically. If it is missing, Retro offers to install it when you start a game.
 - **Firmware status and import** for the emulators that need files from your console.
 - **Emulator icons.** Every supported emulator shows its own icon, installed or not.
-- **Portrait covers.** Every game is shown on a larger 2:3 cover with its name underneath, in the library, on Home and in collections. A portrait box scan is used when you have one. Art of another shape is shown whole, over a blurred copy of itself.
-- **Cover size.** Five sizes, from the slider at the bottom right, `+` and `-`, or **Filters**.
-- **Find portrait covers (experimental).** With your own SteamGridDB key, Retro can fetch covers for the games that only have square or landscape art. Downloads with a live key are unverified.
+- **Portrait covers.** Every game is shown on a larger 2:3 cover, four rows to a screen, in the library, on Home and in collections. A portrait box scan is used when you have one. Art of another shape is shown whole, over a blurred copy of itself.
+- **Cover size.** From two to six rows, with the slider at the bottom right, `+` and `-`, or **Filters**.
+- **Find portrait covers.** With your own SteamGridDB key, Retro can fetch covers for the games that only have square or landscape art.
 - **PKG and CIA files.** Retro explains how to install one, hands it to the emulator where it can, and then plays the installed copy from the same entry.
 
 ### Changed

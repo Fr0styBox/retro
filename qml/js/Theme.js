@@ -117,22 +117,21 @@ var metric = {
     // the width: Thumbnails.h draws covers with the same one.
     posterRatio:  1.5,
     posterCorner: 0.045,
-    caption:      25,     // the line of text under a cover
     cardRadius:  14,
     radius:      12,
     topbarHeight: 64
 }
 
-// How wide a cover aims to be, smallest to largest. The middle one puts
-// about four rows on a 1440p screen.
-var coverSizes = [100, 116, 132, 158, 192]
+// Cover size, as the number of whole rows the library shows.
+var coverRows = [6, 5, 4, 3, 2]
 var coverSizeNames = ["Smallest", "Small", "Medium", "Large", "Largest"]
 var coverSizeDefault = 2
 
 // How many covers share a row, and how wide that makes each one. They
-// stretch or shrink a little so that the row is always full.
+// shrink a little so that the row is always full, and never grow, so that
+// the rows still fit.
 function columnsFor(width, tile, gap) {
-    return Math.max(1, Math.round((width + gap) / (tile + gap)))
+    return Math.max(1, Math.ceil((width + gap) / (tile + gap) - 0.001))
 }
 function tileFor(width, tile, gap) {
     return Math.max(1, Math.floor((width + gap) / columnsFor(width, tile, gap)) - gap)

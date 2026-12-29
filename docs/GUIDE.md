@@ -126,11 +126,9 @@ Open game details and select a PNG, JPEG or WebP image you have permission to us
 
 Covers are shown at 2:3. Retro uses, in order: the cover you chose, a portrait it fetched, the scan of the box, and the imported cover. A picture close to 2:3 is trimmed slightly to fit. Any other shape is shown whole over a blurred copy of itself. Your files are never changed.
 
-Set the size with the slider at the bottom right, `+` and `-`, or **Filters**, which also works with a controller.
+The library shows four whole rows. Choose from two to six with the slider at the bottom right, `+` and `-`, or **Filters**, which also works with a controller.
 
-### Portrait covers from SteamGridDB (experimental)
-
-**Downloads with a live key are unverified.** Tests use simulated replies.
+### Portrait covers from SteamGridDB
 
 Select **Find portrait covers**, enter the API key from [your SteamGridDB preferences](https://www.steamgriddb.com/profile/preferences/api) and start. Retro sends the names of the games that have no portrait artwork, and uses a result only when the name matches and the release year, if both are known, is within three years.
 

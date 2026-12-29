@@ -8,9 +8,8 @@ FocusScope {
     property real scale_: 1.0
     property var model: null
     property var covers: null
-    property real tile: T.coverSizes[T.coverSizeDefault]
-    // Name the console beside each game, when there is more than one.
-    property bool mixed: false
+    property real tile: 132
+    property int rows: T.coverRows[T.coverSizeDefault]
     property real sideMargin: 0       // to the first and last cover
     property alias currentIndex: grid.currentIndex
     readonly property int count: grid.count
@@ -35,7 +34,8 @@ FocusScope {
     GridView {
         id: grid
         anchors.top: parent.top
-        anchors.bottom: parent.bottom
+        // Ends with the last whole row, not with a sliver of the next.
+        height: Math.min(root.height, topMargin + root.rows * cellHeight)
         // Each cell carries half a gap on either side of its cover, which is
         // also what a raised one at the edge needs.
         x: root.sideMargin - gap / 2
@@ -54,7 +54,9 @@ FocusScope {
         readonly property int tileW: T.tileFor(room, root.tile * root.scale_, gap)
 
         cellWidth: tileW + gap
-        cellHeight: Math.round(tileW * T.metric.posterRatio + T.metric.caption * root.scale_) + gap
+        // Exactly so many rows fill the view, the gap taking what is left.
+        cellHeight: Math.max(Math.round(tileW * T.metric.posterRatio) + gap,
+                             Math.floor((root.height - topMargin) / root.rows))
 
         topMargin: Math.round(8 * root.scale_)
         bottomMargin: 0
@@ -131,7 +133,6 @@ FocusScope {
                 selected: cell.GridView.isCurrentItem
                 pointed: !grid.byKeys
                 covers: root.covers
-                tag: root.mixed && game && game.collection ? game.collection.abbr || "" : ""
 
                 onActivated: root.launchRequested(cell.modelData)
                 onDetailsRequested: {

@@ -52,7 +52,8 @@ Portraits::Portraits(const QString& configDir, Covers* covers, Library* library,
 QString Portraits::comparable(const QString& title)
 {
     QString text;
-    const QString decomposed = title.normalized(QString::NormalizationForm_KD).toLower();
+    static const QRegularExpression notes(QStringLiteral("\\([^)]*\\)|\\[[^\\]]*\\]"));
+    const QString decomposed = QString(title).remove(notes).normalized(QString::NormalizationForm_KD).toLower();
     for (const QChar c : decomposed) {
         if (c.category() == QChar::Mark_NonSpacing || c == QLatin1Char('\'') || c == QChar(0x2019))
             continue;
@@ -61,7 +62,14 @@ QString Portraits::comparable(const QString& title)
     text.replace(QLatin1Char('+'), QLatin1String(" and "));
     // Words one catalogue writes and another leaves out.
     static const QRegularExpression filler(QStringLiteral("\\b(the|a|an|version)\\b"));
-    return text.remove(filler).simplified();
+    text = text.remove(filler).simplified();
+    // The same game under the name SteamGridDB lists it by.
+    static const QHash<QString, QString> otherNames{
+        { QStringLiteral("luigis mansion 2"), QStringLiteral("luigis mansion dark moon") },
+        { QStringLiteral("mario and luigi paper jam bros"), QStringLiteral("mario and luigi paper jam") },
+        { QStringLiteral("pokemon yellow special pikachu edition"), QStringLiteral("pokemon yellow") },
+    };
+    return otherNames.value(text, text);
 }
 
 bool Portraits::setKey(const QString& key)

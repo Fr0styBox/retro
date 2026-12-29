@@ -26,12 +26,8 @@ Item {
 
     property string title: "CONTINUE PLAYING"
     property string hint: "click to resume"
-    // "played" shows when you last played it and for how long;
-    // "added" shows when the ROM landed.
-    property string meta: "played"
-
     // The same covers in the same columns as the library.
-    property real tile: T.coverSizes[T.coverSizeDefault]
+    property real tile: 132
     readonly property int gap: Math.round(T.metric.gap * scale_)
     readonly property int cardWidth: T.tileFor(width, tile * scale_, gap)
     readonly property int fits: T.columnsFor(width, tile * scale_, gap)
@@ -101,17 +97,6 @@ Item {
                 covers: root.covers
                 selected: index === root.selectedIndex
                 clickPlays: true
-                note: {
-                    if (!game)
-                        return ""
-                    // Home mixes consoles, so say which one.
-                    const parts = [game.collection ? game.collection.abbr : ""]
-                    if (root.meta === "added")
-                        parts.push(T.lastPlayed(game.added))
-                    else
-                        parts.push(T.lastPlayed(game.lastPlayed), T.playTime(game.playTime))
-                    return parts.filter(part => !!part).join("  ·  ")
-                }
                 onPointerMoved: root.hovered(game)
                 onActivated: root.launchRequested(game)
                 onDetailsRequested: root.detailsRequested(game)

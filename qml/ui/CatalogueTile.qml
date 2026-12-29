@@ -117,18 +117,6 @@ Item {
             Text {
                 width: parent.width
                 textFormat: Text.PlainText
-                text: root.entry ? root.entry.name : ""
-                font.family: T.font.ui
-                font.pixelSize: T.size.small * root.scale_
-                font.weight: Font.DemiBold
-                color: root.owned ? T.color.text : T.color.textMid
-                elide: Text.ElideRight
-                maximumLineCount: 2
-                wrapMode: Text.WordWrap
-            }
-            Text {
-                width: parent.width
-                textFormat: Text.PlainText
                 text: {
                     if (!root.entry)
                         return ""

@@ -261,8 +261,14 @@ void UiTests::largeLibrary()
     const auto delegates = [&] {
         return grid->property("contentItem").value<QQuickItem*>()->childItems().size();
     };
-    QCOMPARE(qRound(number("tileW") * 1.5 + 25 * 900 / 1080.0) + number("gap"), number("cellHeight"));
-    QVERIFY(grid->height() / number("cellHeight") > 3.6 && grid->height() / number("cellHeight") < 4.6);
+    // Four whole rows, at any window size.
+    for (const QSize& size : { QSize(2500, 1360), QSize(1280, 720), QSize(1600, 900) }) {
+        window->resize(size);
+        QTRY_COMPARE(int(shell->height()), size.height());
+        QTRY_COMPARE(int((grid->height() - number("topMargin")) / number("cellHeight")), 4);
+        QVERIFY(number("tileW") * 1.5 + number("gap") <= number("cellHeight") + 1);
+        QVERIFY(number("cellHeight") < number("tileW") * 1.5 + 2.5 * number("gap"));
+    }
 
     const int columns = int(number("columns"));
     for (int i = 0; i < 12; ++i)

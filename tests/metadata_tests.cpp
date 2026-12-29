@@ -509,6 +509,10 @@ void MetadataTests::portraitsFetchOnlyWhatIsNeeded()
     QCOMPARE(shown("own"), QUrl(covers.urlFor(library.byId("own"))).toLocalFile());
     QVERIFY(shown("unknown").isEmpty());
 
+    QCOMPARE(Portraits::comparable("Pok\u00e9mon - Yellow Version - Special Pikachu Edition (SGB)"),
+             Portraits::comparable("Pokemon Yellow Version"));
+    QVERIFY(Portraits::comparable("Comet 2") != Portraits::comparable("Comet"));
+
     PortraitNetwork network;
     Portraits portraits(temp.filePath("config"), &covers, &library, nullptr, &network);
     portraits.begin();

@@ -1,7 +1,7 @@
 import QtQuick
 import "../js/Theme.js" as T
 
-// A game: its cover, with its name underneath.
+// A game, shown as its cover.
 Item {
     id: root
 
@@ -10,9 +10,6 @@ Item {
     property bool selected: false
     property bool pointed: true       // false while keys are in charge
     property var covers: null         // CoverStore, when one is in play
-    // Beside the name, or on a line of its own.
-    property string tag: ""
-    property string note: ""
     // A shelf on Home starts the game; the library opens its page.
     property bool clickPlays: false
 
@@ -24,7 +21,7 @@ Item {
     signal pointerMoved(real x, real y)
 
     z: frame.z
-    implicitHeight: frame.height + (T.metric.caption + (note !== "" ? 14 : 0)) * scale_
+    implicitHeight: frame.height
 
     MouseArea {
         id: pointer
@@ -148,52 +145,5 @@ Item {
                 elide: Text.ElideRight
             }
         }
-    }
-
-    // ── name ─────────────────────────────────────────────────────────
-    Text {
-        id: name
-        anchors.top: frame.bottom
-        anchors.topMargin: 9 * root.scale_
-        anchors.left: parent.left
-        anchors.right: tagText.visible ? tagText.left : parent.right
-        anchors.rightMargin: tagText.visible ? 6 * root.scale_ : 0
-        textFormat: Text.PlainText
-        text: root.game ? root.game.title : ""
-        font.family: T.font.ui
-        font.pixelSize: T.size.small * root.scale_
-        font.weight: Font.Medium
-        color: root.selected || root.hovered ? T.color.text : T.color.textMid
-        elide: Text.ElideRight
-        // The one you are on may use the gap below for the rest of its name.
-        wrapMode: Text.Wrap
-        lineHeight: 0.95
-        maximumLineCount: root.note === "" && (root.selected || root.hovered) ? 2 : 1
-    }
-    Text {
-        id: tagText
-        visible: text !== ""
-        anchors.baseline: name.baseline
-        anchors.right: parent.right
-        textFormat: Text.PlainText
-        text: root.tag
-        font.family: T.font.ui
-        font.pixelSize: 9 * root.scale_
-        font.weight: Font.DemiBold
-        color: T.color.textDim
-    }
-    Text {
-        visible: text !== ""
-        anchors.top: name.bottom
-        anchors.topMargin: 2 * root.scale_
-        anchors.left: parent.left
-        anchors.right: parent.right
-        textFormat: Text.PlainText
-        text: root.note
-        font.family: T.font.ui
-        font.features: T.tabular
-        font.pixelSize: 10 * root.scale_
-        color: T.color.textDim
-        elide: Text.ElideRight
     }
 }

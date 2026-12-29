@@ -26,7 +26,12 @@ FocusScope {
     property int sortMode: 0
     property bool sortAscending: Sort.defaultAscending(0)
     property int coverSize: T.coverSizeDefault
-    readonly property real tile: T.coverSizes[coverSize]
+    // How wide a cover may be for that many rows to fit below the masthead.
+    // Home and the collections use the same, so covers match everywhere.
+    readonly property int coverRows: T.coverRows[coverSize]
+    readonly property real tile:
+        ((height / scale_ - T.metric.topbarH - 4 - 58 - 34 - 4 - 8) / coverRows - T.metric.gap)
+        / T.metric.posterRatio
     property var detailGame: null
     property var hoverGame: null
     property bool filtersOpen: false
@@ -83,13 +88,13 @@ FocusScope {
         sortAscending   = api.memory.has("sortAscending") ? api.memory.get("sortAscending")
                                                           : Sort.defaultAscending(sortMode)
         if (api.memory.has("coverSize"))
-            coverSize = Math.max(0, Math.min(T.coverSizes.length - 1,
+            coverSize = Math.max(0, Math.min(T.coverRows.length - 1,
                                              Math.round(api.memory.get("coverSize")) || 0))
         focusShelf()
     }
 
     function setCoverSize(size) {
-        coverSize = Math.max(0, Math.min(T.coverSizes.length - 1, size))
+        coverSize = Math.max(0, Math.min(T.coverRows.length - 1, size))
         api.memory.set("coverSize", coverSize)
     }
 
@@ -540,7 +545,7 @@ FocusScope {
         covers: coverStore
         sideMargin: T.metric.pad * root.scale_
         tile: root.tile
-        mixed: !root.openConsole
+        rows: root.coverRows
         visible: !root.inDetail && !root.onHome && !root.pageOpen
         focus: true
         z: 3
@@ -624,7 +629,7 @@ FocusScope {
             SizeSlider {
                 anchors.verticalCenter: parent.verticalCenter
                 scale_: root.scale_
-                steps: T.coverSizes.length
+                steps: T.coverRows.length
                 value: root.coverSize
                 onPicked: function(value) { root.setCoverSize(value) }
             }

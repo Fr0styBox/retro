@@ -8,7 +8,7 @@ Flickable {
 
     property real scale_: 1.0
     property var covers: null
-    property real tile: T.coverSizes[T.coverSizeDefault]
+    property real tile: 132
     property real sideMargin: 0       // inside, so a lifted cover is not cut off
     property var currentGame: null     // played, not finished
     property var recentModel: null     // played, newest first
@@ -312,7 +312,6 @@ Flickable {
             tile: root.tile
             title: "RECENTLY ADDED"
             hint: "newest first"
-            meta: "added"
             onLaunchRequested: function(game) { root.launchRequested(game) }
             onDetailsRequested: function(game) { root.detailsRequested(game) }
             onHovered: function(game) { root.hovered(game) }

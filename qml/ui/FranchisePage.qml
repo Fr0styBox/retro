@@ -7,7 +7,7 @@ FocusScope {
 
     property real scale_: 1.0
     property var franchise: null
-    property real tile: T.coverSizes[T.coverSizeDefault]
+    property real tile: 132
 
     signal closed()
     signal entryActivated(var entry)
@@ -71,7 +71,7 @@ FocusScope {
         readonly property int gap: Math.round(T.metric.gap * root.scale_)
         readonly property int tileW: T.tileFor(width - gap, root.tile * root.scale_, gap)
         cellWidth: tileW + gap
-        cellHeight: Math.round(tileW * T.metric.posterRatio) + 54 * root.scale_ + gap
+        cellHeight: Math.round(tileW * T.metric.posterRatio) + 24 * root.scale_ + gap
         topMargin: 4 * root.scale_
         reuseItems: true
         model: root.franchise ? root.franchise.games : null
