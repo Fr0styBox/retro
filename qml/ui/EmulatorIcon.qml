@@ -1,16 +1,18 @@
 import QtQuick
 import "../js/Theme.js" as T
 
-// The icon the emulator installed, or its initial until there is one.
+// The emulator's own icon. They ship with Retro, named after the
+// emulator's id, so one that is not installed yet looks the same.
 Item {
     id: root
 
     property real scale_: 1.0
     property var emulator: null
 
+    // Only for an emulator added without an icon.
     Rectangle {
         anchors.fill: parent
-        visible: image.status !== Image.Ready
+        visible: image.status === Image.Error
         radius: width * 0.26
         color: T.color.glassLift
         border.width: 1
@@ -27,10 +29,13 @@ Item {
     Image {
         id: image
         anchors.fill: parent
-        source: root.emulator ? root.emulator.icon : ""
-        sourceSize.width: 128
-        sourceSize.height: 128
+        source: root.emulator ? Qt.resolvedUrl("icons/emulators/" + root.emulator.id + ".png") : ""
+        // Reduced on loading, so the edges are smooth at list size too.
+        sourceSize.width: Math.round(width * 2)
+        sourceSize.height: Math.round(height * 2)
         fillMode: Image.PreserveAspectFit
+        smooth: true
+        mipmap: true
         asynchronous: true
     }
 }

@@ -26,7 +26,6 @@ class Emulator : public QObject {
     Q_PROPERTY(QString website READ website CONSTANT)
     Q_PROPERTY(QString limitations READ limitations CONSTANT)
     Q_PROPERTY(QString evidence READ evidence CONSTANT)
-    Q_PROPERTY(QString icon READ icon NOTIFY changed)
     // unsupported, missing, queued, downloading, installing, failed,
     // updateAvailable or installed.
     Q_PROPERTY(QString status READ status NOTIFY changed)
@@ -64,7 +63,6 @@ public:
     QString website() const { return m_definition.website; }
     QString limitations() const { return m_definition.limitations; }
     QString evidence() const;
-    QString icon() const { return m_icon; }
     QString status() const;
     QString statusText() const;
     QString detail() const;
@@ -101,7 +99,6 @@ private:
     Installation m_installation;
     Latest m_latest;
     QVariantList m_firmware;
-    QString m_icon;
     QString m_error;
     State m_state = State::Idle;
     Action m_action = Action::None;

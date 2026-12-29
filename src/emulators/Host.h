@@ -26,14 +26,12 @@ struct Host {
     bool configHomeSet = false; // XDG_CONFIG_HOME was exported
     QString store;          // emulators Retro downloaded itself
     QStringList path;       // absolute PATH entries only
-    QStringList dataDirs;   // where icons are looked up
     QStringList flatpakRoots; // the user's installation, then the system's
     QString proc = QStringLiteral("/proc");
 
     static Host current();
 
     QString find(const QString& program) const;
-    QString findIcon(const QStringList& names) const;
     bool usesPacman() const;
     QString aurHelper() const;
     // Can this source install anything here? "why" explains a no.

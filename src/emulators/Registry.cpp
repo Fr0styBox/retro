@@ -47,7 +47,6 @@ QList<Definition> buildDefinitions()
                                Release::Version::Tag, "Mesen"),
                       aur("mesen-ce") };
         d.executables = { "Mesen", "mesen" };
-        d.icons = { "Mesen", "mesen" };
         d.launch = { full, file };
         d.fullscreen = { "--fullscreen" };
         d.saves = { config({ "MesenCE/Saves", "Mesen2/Saves" }) };
@@ -63,7 +62,6 @@ QList<Definition> buildDefinitions()
                       "https://github.com/LIJI32/SameBoy");
         d.methods = { flatpak("io.github.sameboy.SameBoy"), aur("sameboy") };
         d.executables = { "sameboy" };
-        d.icons = { "io.github.sameboy.SameBoy", "sameboy" };
         d.launch = { full, file };
         d.fullscreen = { "--fullscreen" };
         d.savesBesideGame = true;
@@ -78,7 +76,6 @@ QList<Definition> buildDefinitions()
                       "https://github.com/snes9xgit/snes9x");
         d.methods = { system("snes9x-gtk"), flatpak("com.snes9x.Snes9x") };
         d.executables = { "snes9x-gtk" };
-        d.icons = { "com.snes9x.Snes9x", "snes9x" };
         d.launch = { file };
         d.savesBesideGame = true;
         d.config = { config({ "snes9x" }) };
@@ -94,7 +91,6 @@ QList<Definition> buildDefinitions()
                                Release::Version::Date),
                       flatpak("org.duckstation.DuckStation"), aur("duckstation-qt-bin") };
         d.executables = { "duckstation-qt", "duckstation" };
-        d.icons = { "org.duckstation.DuckStation", "duckstation-qt", "duckstation" };
         d.launch = { "-batch", full, "--", file };
         d.fullscreen = { "-fullscreen" };
         d.saves = { { Base::ConfigIfSet, { "duckstation/memcards" } } };
@@ -120,7 +116,6 @@ QList<Definition> buildDefinitions()
         d.methods = { upstream("Rosalie241/RMG", R"(\ARMG-Portable-Linux64-.+\.AppImage\z)"),
                       flatpak("com.github.Rosalie241.RMG"), aur("rmg") };
         d.executables = { "RMG" };
-        d.icons = { "com.github.Rosalie241.RMG" };
         d.launch = { full, "--nogui", "--quit-after-emulation", file };
         d.fullscreen = { "--fullscreen" };
         d.saves = { data({ "RMG/Save/Game" }) };
@@ -134,7 +129,6 @@ QList<Definition> buildDefinitions()
         d.methods = { upstream("PCSX2/pcsx2", R"(\Apcsx2-v[0-9.]+-linux-appimage-x64-Qt\.AppImage\z)"),
                       flatpak("net.pcsx2.PCSX2"), aur("pcsx2") };
         d.executables = { "pcsx2-qt", "pcsx2" };
-        d.icons = { "net.pcsx2.PCSX2", "PCSX2" };
         d.launch = { "-batch", full, "--", file };
         d.fullscreen = { "-fullscreen" };
         d.saves = { config({ "PCSX2/memcards" }) };
@@ -161,7 +155,6 @@ QList<Definition> buildDefinitions()
                       upstream("mgba-emu/mgba", R"(\AmGBA-[0-9.]+-appimage-x64\.appimage\z)"),
                       flatpak("io.mgba.mGBA") };
         d.executables = { "mgba-qt" };
-        d.icons = { "io.mgba.mGBA" };
         d.launch = { full, file };
         d.fullscreen = { "-f" };
         d.savesBesideGame = true;
@@ -175,7 +168,6 @@ QList<Definition> buildDefinitions()
                       "https://github.com/dolphin-emu/dolphin");
         d.methods = { system("dolphin-emu"), flatpak("org.DolphinEmu.dolphin-emu") };
         d.executables = { "dolphin-emu" };
-        d.icons = { "org.DolphinEmu.dolphin-emu", "dolphin-emu" };
         d.launch = { "--batch", full, "--exec", file };
         d.fullscreen = { "--config", "Dolphin.Display.Fullscreen=True" };
         d.saves = { data({ "dolphin-emu/GC" }), data({ "dolphin-emu/Wii" }) };
@@ -188,7 +180,6 @@ QList<Definition> buildDefinitions()
         d.methods = { upstream("xemu-project/xemu", R"(\Axemu-[0-9.]+-x86_64\.AppImage\z)"),
                       flatpak("app.xemu.xemu"), aur("xemu-bin") };
         d.executables = { "xemu" };
-        d.icons = { "app.xemu.xemu", "xemu" };
         d.launch = { full, "-dvd_path", file };
         d.fullscreen = { "-full-screen" };
         d.saves = { data({ "xemu/xemu" }) };
@@ -216,7 +207,6 @@ QList<Definition> buildDefinitions()
                                Release::Version::Tag, "melonDS-x86_64.AppImage"),
                       flatpak("net.kuribo64.melonDS"), aur("melonds") };
         d.executables = { "melonDS" };
-        d.icons = { "net.kuribo64.melonDS" };
         d.launch = { full, file };
         d.fullscreen = { "--fullscreen" };
         d.savesBesideGame = true;
@@ -230,7 +220,6 @@ QList<Definition> buildDefinitions()
                       upstream("hrydgard/ppsspp", R"(\APPSSPP-v[0-9.]+-anylinux-x86_64\.AppImage\z)"),
                       flatpak("org.ppsspp.PPSSPP") };
         d.executables = { "PPSSPPSDL" };
-        d.icons = { "org.ppsspp.PPSSPP", "ppsspp" };
         d.launch = { full, "--pause-menu-exit", file };
         d.fullscreen = { "--fullscreen" };
         d.saves = { config({ "ppsspp/PSP/SAVEDATA" }) };
@@ -247,7 +236,6 @@ QList<Definition> buildDefinitions()
                                Release::Version::Date),
                       aur("xenia-canary-bin") };
         d.executables = { "xenia_canary", "xenia-canary" };
-        d.icons = { "xenia-canary", "xenia_canary" };
         d.launch = { full, file };
         d.fullscreen = { "--fullscreen=true" };
         d.saves = { data({ "Xenia/content" }) };
@@ -261,7 +249,6 @@ QList<Definition> buildDefinitions()
                                Release::Version::Name),
                       flatpak("net.rpcs3.RPCS3"), aur("rpcs3-bin") };
         d.executables = { "rpcs3" };
-        d.icons = { "net.rpcs3.RPCS3", "rpcs3" };
         d.launch = { "--no-gui", full, file };
         d.fullscreen = { "--fullscreen" };
         d.saves = { config({ "rpcs3/dev_hdd0/home/00000001/savedata" }) };
@@ -285,7 +272,6 @@ QList<Definition> buildDefinitions()
         d.methods = { upstream("azahar-emu/azahar", R"(\Aazahar\.AppImage\z)"),
                       flatpak("org.azahar_emu.Azahar"), aur("azahar") };
         d.executables = { "azahar" };
-        d.icons = { "org.azahar_emu.Azahar", "azahar" };
         d.launch = { full, file };
         d.fullscreen = { "-f" };
         d.saves = { data({ "azahar-emu/sdmc" }), data({ "azahar-emu/nand" }) };
@@ -305,7 +291,6 @@ QList<Definition> buildDefinitions()
         auto& d = add("vita3k", "Vita3K", "https://vita3k.org/", "https://github.com/Vita3K/Vita3K");
         d.methods = { upstream("Vita3K/Vita3K-builds", R"(\AVita3K-x86_64\.AppImage\z)"), aur("vita3k-bin") };
         d.executables = { "vita3k", "Vita3K" };
-        d.icons = { "vita3k", "Vita3K" };
         d.launch = { full, "-r", "{title}" };
         d.launchFile = { full, file };
         d.fullscreen = { "--fullscreen" };
@@ -332,7 +317,6 @@ QList<Definition> buildDefinitions()
         d.methods = { upstream("cemu-project/Cemu", R"(\ACemu-[0-9.]+-x86_64\.AppImage\z)"),
                       flatpak("info.cemu.Cemu"), aur("cemu-bin") };
         d.executables = { "cemu", "Cemu" };
-        d.icons = { "info.cemu.Cemu" };
         d.launch = { full, "--game", file };
         d.fullscreen = { "--fullscreen" };
         d.saves = { data({ "Cemu/mlc01/usr/save" }) };
@@ -354,7 +338,6 @@ QList<Definition> buildDefinitions()
                                Release::Version::Tag, "Shadps4-sdl.AppImage"),
                       flatpak("net.shadps4.shadPS4"), aur("shadps4-bin") };
         d.executables = { "shadps4" };
-        d.icons = { "net.shadps4.shadPS4" };
         d.launch = { full, "--game", file };
         d.fullscreen = { "--fullscreen", "true" };
         d.open = { "--big-picture" };
@@ -375,7 +358,6 @@ QList<Definition> buildDefinitions()
         auto& d = add("eden", "Eden", "https://eden-emu.dev/", "https://git.eden-emu.dev/eden-emu/eden");
         d.methods = { flatpak("dev.eden_emu.eden"), aur("eden") };
         d.executables = { "eden" };
-        d.icons = { "dev.eden_emu.eden" };
         d.launch = { full, "-g", file };
         d.fullscreen = { "-f" };
         d.saves = { data({ "eden/nand/user/save" }) };
@@ -402,7 +384,6 @@ QList<Definition> buildDefinitions()
         auto& d = add("mame", "MAME", "https://www.mamedev.org/", "https://github.com/mamedev/mame");
         d.methods = { system("mame"), flatpak("org.mamedev.MAME") };
         d.executables = { "mame" };
-        d.icons = { "org.mamedev.MAME", "mame" };
         d.launch = { full, "-skip_gameinfo", "-rompath", "{folder}", "{name}" };
         d.fullscreen = { "-nowindow" };
         d.windowed = { "-window" };
@@ -423,7 +404,6 @@ QList<Definition> buildDefinitions()
                       "https://www.retrodev.com/repos/blastem");
         d.methods = { flatpak("com.retrodev.blastem") };
         d.executables = { "blastem" };
-        d.icons = { "com.retrodev.blastem", "blastem" };
         d.launch = { full, file };
         d.fullscreen = { "-f" };
         d.saves = { data({ "blastem" }) };

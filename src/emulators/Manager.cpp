@@ -39,9 +39,6 @@ Emulator::Emulator(const Definition& definition, const Host& host, QObject* pare
 void Emulator::setInstallation(const Installation& installation)
 {
     m_installation = installation;
-    m_icon = installation ? m_host.findIcon(m_definition.icons) : QString();
-    if (!m_icon.isEmpty())
-        m_icon = QUrl::fromLocalFile(m_icon).toString(QUrl::FullyEncoded);
 
     m_firmware.clear();
     for (const Firmware& firmware : m_definition.firmware) {

@@ -153,7 +153,6 @@ public:
         host.dataHome = path("home/.local/share");
         host.store = path("home/.local/share/retro/retro/emulators");
         host.path = { path("bin") };
-        host.dataDirs = { path("home/.local/share") };
         host.flatpakRoots = { path("home/.local/share/flatpak"), path("system-flatpak") };
         host.proc = path("proc");
         for (const char* folder : { "bin", "home", "proc" })

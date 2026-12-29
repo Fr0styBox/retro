@@ -542,6 +542,18 @@ void UiTests::emulatorManagerStates()
     QVERIFY(shows("Install 1 your library needs"));
     QVERIFY(shows("2 of 20 installed  ·  1 needed by your library"));
 
+    // Every emulator has its own icon, installed or not.
+    QSet<QByteArray> icons;
+    for (const auto& definition : Emulators::definitions()) {
+        QFile file(QStringLiteral(RETRO_TEST_QML_DIR "/ui/icons/emulators/%1.png").arg(definition.id));
+        QVERIFY2(file.open(QIODevice::ReadOnly), qPrintable(definition.id));
+        const QByteArray data = file.readAll();
+        const QImage icon = QImage::fromData(data, "PNG");
+        QVERIFY2(icon.width() >= 128 && icon.width() == icon.height(), qPrintable(definition.id));
+        QVERIFY2(!icons.contains(data), qPrintable(definition.id));
+        icons.insert(data);
+    }
+
     manager.refresh();
     QTRY_COMPARE(manager.emulator("ppsspp")->source(), QString("Arch package"));
     manager.checkForUpdates();

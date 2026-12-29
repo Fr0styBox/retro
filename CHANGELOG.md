@@ -7,6 +7,7 @@
 - **Emulators.** Install, update, open and remove standalone emulators for 22 consoles from Home, one at a time or everything your library needs. Downloads are checked against their published checksums. [Sources, limits and test results](docs/EMULATORS.md)
 - **Play without writing a command.** A console with a known ID uses its emulator automatically. If it is missing, Retro offers to install it when you start a game.
 - **Firmware status and import** for the emulators that need files from your console.
+- **Emulator icons.** Every supported emulator shows its own icon, installed or not.
 - **PKG and CIA files.** Retro explains how to install one, hands it to the emulator where it can, and then plays the installed copy from the same entry.
 
 ### Changed

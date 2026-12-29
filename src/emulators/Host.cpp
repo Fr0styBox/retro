@@ -93,9 +93,6 @@ Host Host::current()
 
     host.flatpakRoots = { host.dataHome + QStringLiteral("/flatpak"),
                           QStringLiteral("/var/lib/flatpak") };
-    host.dataDirs = QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation);
-    for (const QString& root : std::as_const(host.flatpakRoots))
-        host.dataDirs.append(root + QStringLiteral("/exports/share"));
     return host;
 }
 
@@ -104,25 +101,6 @@ QString Host::find(const QString& program) const
     if (program.isEmpty() || program.contains(QLatin1Char('/')) || path.isEmpty())
         return {};
     return QStandardPaths::findExecutable(program, path);
-}
-
-QString Host::findIcon(const QStringList& names) const
-{
-    static const QStringList sizes{ QStringLiteral("scalable"), QStringLiteral("512x512"),
-                                    QStringLiteral("256x256"), QStringLiteral("128x128"),
-                                    QStringLiteral("64x64"), QStringLiteral("48x48") };
-    for (const QString& name : names) {
-        for (const QString& directory : dataDirs) {
-            for (const QString& size : sizes) {
-                const QString base = directory + QStringLiteral("/icons/hicolor/") + size
-                    + QStringLiteral("/apps/") + name;
-                for (const char* suffix : { ".svg", ".png" })
-                    if (QFileInfo(base + QLatin1String(suffix)).isFile())
-                        return base + QLatin1String(suffix);
-            }
-        }
-    }
-    return {};
 }
 
 bool Host::usesPacman() const

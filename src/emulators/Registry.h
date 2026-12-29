@@ -88,7 +88,6 @@ struct Definition {
     QStringList systems;    // operating systems Retro can manage it on
     QList<Method> methods;  // in order of preference
     QStringList executables;
-    QStringList icons;
 
     // {file} is the ROM, {folder} its folder, {name} its name without the
     // extension and {title} the title ID in its path. When an argument
