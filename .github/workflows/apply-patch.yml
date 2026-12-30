@@ -1,0 +1,31 @@
+name: apply-patch
+on: push
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    container: debian:trixie-slim
+    timeout-minutes: 20
+    env:
+      LANG: C.UTF-8
+    steps:
+      - name: Install dependencies
+        run: |
+          apt-get update
+          apt-get install --no-install-recommends -y ca-certificates git cmake ninja-build g++ pkg-config python3 qt6-base-dev qt6-declarative-dev qml6-module-qt5compat-graphicaleffects qt6-svg-plugins qt6-image-formats-plugins libsdl2-dev fonts-dejavu-core
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/prefer-png-beside-rom
+      - name: Apply patch, build and test
+        run: |
+          git apply changes.patch
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --target library_tests --parallel 2
+          ctest --test-dir build -R '^library_tests$' --output-on-failure
+          rm -rf build
+          rm changes.patch
+          rm .github/workflows/apply-patch.yml
+          git add -A
+          git -c user.name="Fr0styBox" -c user.email="290175848+Fr0styBox@users.noreply.github.com" commit -m "Prefer PNG over JPEG for artwork beside ROMs"
+          git push
