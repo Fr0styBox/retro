@@ -17,12 +17,18 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: fix/prefer-png-beside-rom
-      - name: Apply patch, build and test
+      - name: Apply patch
         run: |
           git apply changes.patch
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-          cmake --build build --target library_tests --parallel 2
-          ctest --test-dir build -R '^library_tests$' --output-on-failure
+          git diff --stat
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build --target library_tests --parallel 2
+      - name: Test
+        run: ctest --test-dir build -R '^library_tests$' --output-on-failure
+      - name: Commit and push
+        run: |
           rm -rf build
           rm changes.patch
           rm .github/workflows/apply-patch.yml
